@@ -975,6 +975,22 @@ function applyTheme() {
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('meta[name=theme-color]').content = dark ? '#12110F' : '#F6F4EF';
+  $$('[data-themetoggle]').forEach(b => b.setAttribute('aria-label', dark ? 'Přepnout na světlý režim' : 'Přepnout na tmavý režim'));
+}
+/* rychlý přepínač v hlavičce: světlo se rozlije od tlačítka */
+function toggleTheme(btn) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  S.prefs.theme = dark ? 'light' : 'dark'; save();
+  const run = () => { applyTheme(); if (!$('#settings').hidden) renderSettings(); };
+  if (!document.startViewTransition || reduced()) return run();
+  const b = btn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const root = document.documentElement;
+  root.classList.add('vt-theme');
+  const vt = document.startViewTransition(run);
+  vt.ready.then(() => root.animate({clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)']},
+    {duration: 560, easing: 'cubic-bezier(.32,.72,0,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
+  vt.finished.finally(() => root.classList.remove('vt-theme'));
 }
 
 /* =================== zálohy =================== */
@@ -1354,7 +1370,8 @@ document.addEventListener('click', e => {
   if (hit('#lucky')) { const l = list(); if (!l.length) return toast('Nic k výběru'); openDetail(l[Math.floor(Math.random() * l.length)].id); return; }
 
   /* nastavení */
-  if (hit('#btn-settings')) { openSettings(); return; }
+  if (hit('[data-settings]')) { openSettings(); return; }
+  const tt = hit('[data-themetoggle]'); if (tt) { toggleTheme(tt); return; }
   if (hit('[data-setclose]')) { closeLayer('settings'); return; }
   const th = hit('[data-themeset]'); if (th) { S.prefs.theme = th.dataset.themeset; save(); applyTheme(); renderSettings(); return; }
   if (hit('#set-wake')) { S.prefs.wake = !S.prefs.wake; save(); renderSettings(); return; }

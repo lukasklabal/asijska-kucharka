@@ -48,6 +48,12 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.3"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11H5v9h14v-9h-1"/></symbol>
+  <symbol id="t-home" viewBox="0 0 24 24"><path style="fill:var(--tf,none)" d="M3 11.5h18a9 8.6 0 0 1-18 0Z"/><path d="M9.2 8.6 16.4 3.2M12.6 9.2l6.8-5"/></symbol>
+  <symbol id="t-bag" viewBox="0 0 24 24"><path style="fill:var(--tf,none)" d="M4.6 8.2h14.8l-1.2 10.2a2.4 2.4 0 0 1-2.4 2.1H8.2a2.4 2.4 0 0 1-2.4-2.1Z"/><path d="M8.8 11V7.4a3.2 3.2 0 0 1 6.4 0V11"/></symbol>
+  <symbol id="t-cal" viewBox="0 0 24 24"><rect style="fill:var(--tf,none)" x="3.4" y="5" width="17.2" height="15.6" rx="3.6"/><path d="M8 3v4M16 3v4"/><path style="stroke:var(--ti,currentColor)" d="M3.4 10.2h17.2"/><circle style="fill:var(--ti,currentColor);stroke:none" cx="12" cy="15.4" r="1.7"/></symbol>
+  <symbol id="t-jar" viewBox="0 0 24 24"><rect style="fill:var(--tf,none)" x="5.2" y="8.6" width="13.6" height="12" rx="3.2"/><rect style="fill:var(--tf,none)" x="6.8" y="3.4" width="10.4" height="5.2" rx="1.6"/><path style="stroke:var(--ti,currentColor)" d="M9 14.6h6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.1M12 19.3v2.1M4.7 4.7l1.5 1.5M17.8 17.8l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.7 19.3l1.5-1.5M17.8 6.2l1.5-1.5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></symbol>
 </svg>
 
@@ -57,7 +63,8 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
   <header class="mast">
     <h1 class="disp" id="h-home">Kuchařka</h1>
     <button class="ib line" id="btn-search" aria-label="Hledat" aria-expanded="false" aria-controls="searchbar"><svg class="i"><use href="#i-search"/></svg></button>
-    <button class="ib line" id="btn-settings" aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button>
+    <button class="ib line" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button>
+    <button class="ib line" id="btn-settings" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button>
   </header>
   <p class="dek"><span>Vietnam, Korea, Japonsko a&nbsp;sushi</span><b id="dek-n"></b></p>
   <div class="searchbar" id="searchbar" hidden>
@@ -72,19 +79,19 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
 
 <!-- ===== NÁKUP ===== -->
 <section class="screen" id="s-cart" aria-labelledby="h-cart">
-  <header class="phead"><h1 class="disp" id="h-cart">Nákup</h1><p class="dek"><span id="cart-dek"></span></p></header>
+  <header class="phead"><div class="ph-row"><h1 class="disp" id="h-cart">Nákup</h1><div class="acts"><button class="ib solid" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button><button class="ib solid" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button></div></div><p class="dek"><span id="cart-dek"></span></p></header>
   <div id="cart"></div>
 </section>
 
 <!-- ===== PLÁN ===== -->
 <section class="screen" id="s-plan" aria-labelledby="h-plan">
-  <header class="phead"><h1 class="disp" id="h-plan">Plán</h1><p class="dek"><span>Recept ke každému dni v&nbsp;týdnu</span></p></header>
+  <header class="phead"><div class="ph-row"><h1 class="disp" id="h-plan">Plán</h1><div class="acts"><button class="ib solid" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button><button class="ib solid" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button></div></div><p class="dek"><span>Recept ke každému dni v&nbsp;týdnu</span></p></header>
   <div id="plan"></div>
 </section>
 
 <!-- ===== SPÍŽ ===== -->
 <section class="screen" id="s-pantry" aria-labelledby="h-pantry">
-  <header class="phead"><h1 class="disp" id="h-pantry">Spíž</h1><p class="dek"><span>Co mám doma</span><b id="pantry-n"></b></p></header>
+  <header class="phead"><div class="ph-row"><h1 class="disp" id="h-pantry">Spíž</h1><div class="acts"><button class="ib solid" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button><button class="ib solid" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button></div></div><p class="dek"><span>Co mám doma</span><b id="pantry-n"></b></p></header>
   <div id="pantry"></div>
 </section>
 </main>
@@ -103,10 +110,10 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
 <div class="toast" id="toast" role="status" aria-live="polite"><span></span></div>
 
 <nav class="tabbar" id="tabbar" aria-label="Hlavní navigace">
-  <button data-go="home" aria-current="page"><svg class="i"><use href="#i-bowl"/></svg>Recepty</button>
-  <button data-go="cart"><svg class="i"><use href="#i-bag"/></svg>Nákup<span class="badge" id="cart-badge" hidden></span></button>
-  <button data-go="plan"><svg class="i"><use href="#i-cal"/></svg>Plán</button>
-  <button data-go="pantry"><svg class="i"><use href="#i-jar"/></svg>Spíž</button>
+  <button data-go="home" aria-current="page"><span class="pill"><svg class="i t"><use href="#t-home"/></svg></span><span class="lb">Recepty</span></button>
+  <button data-go="cart"><span class="pill"><svg class="i t"><use href="#t-bag"/></svg><span class="badge" id="cart-badge" hidden></span></span><span class="lb">Nákup</span></button>
+  <button data-go="plan"><span class="pill"><svg class="i t"><use href="#t-cal"/></svg></span><span class="lb">Plán</span></button>
+  <button data-go="pantry"><span class="pill"><svg class="i t"><use href="#t-jar"/></svg></span><span class="lb">Spíž</span></button>
 </nav>
 
 <input type="file" id="photo-in" accept="image/*" hidden>

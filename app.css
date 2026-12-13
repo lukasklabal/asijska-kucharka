@@ -169,7 +169,10 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 
 /* ---------- nákup, spíž, plán ---------- */
 .phead{padding:calc(var(--safe-t) + var(--s3)) 0 0}
-.phead h1{font-size:62px;padding:var(--s2) var(--m) 0;line-height:.9}
+.ph-row{display:flex;align-items:flex-end;gap:var(--s2);padding:0 var(--m)}
+.phead h1{font-size:62px;padding-top:var(--s2);line-height:.9;margin-right:auto}
+.acts{display:flex;gap:var(--s2);margin-bottom:4px}
+.acts .ib.solid{background:var(--sunk)}
 .addrow{display:flex;align-items:center;gap:var(--s2);margin:var(--s4) var(--m) 0;padding-left:var(--s4);height:56px;border:1.5px solid var(--ink);border-radius:var(--r-m);background:var(--sheet)}
 .addrow input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:var(--t-m);height:100%}
 .addrow .ib{border:0;margin-right:4px}
