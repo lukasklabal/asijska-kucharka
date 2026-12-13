@@ -216,7 +216,7 @@ function addTimer(secs, label, rid, step) {
   unlockAudio();
   S.timers.push({id: Date.now() + '-' + Math.round(Math.random() * 1e4), end: Date.now() + secs * 1000, total: secs, label, rid, step, done: false});
   save(); renderTimers(); runTick();
-  toast('Časovač běží: ' + clock(secs));
+  if (!curCook) toast('Časovač běží: ' + clock(secs));
 }
 function runTick() {
   if (tick || !S.timers.length) return;
