@@ -184,6 +184,9 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .tick[aria-pressed="true"] .t{color:var(--mute)}
 #s-cart .tick[aria-pressed="true"] .t{text-decoration:line-through;text-decoration-thickness:1px}
 .clist .ib{color:var(--mute);margin-right:-10px}
+.dept{margin:var(--s5) var(--m) 0;font-size:var(--t-xs);font-weight:600;color:var(--mute)}
+.dept + .clist{border-top:1px solid var(--hair)}
+.tick .t > b{font-weight:600}
 .p-lede{padding:var(--s5) var(--m) 0;color:var(--soft);font-size:19px}
 .days{margin:var(--s2) var(--m) 0}
 .day{display:flex;align-items:center;border-bottom:1px solid var(--hair)}

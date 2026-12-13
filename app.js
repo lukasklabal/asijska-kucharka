@@ -170,6 +170,8 @@ const baseServ = r => /^\d+$/.test(String(r.serv).trim()) ? parseInt(r.serv, 10)
 const servOf = r => { const b = baseServ(r); if (!b) return 0; const v = +S.serv[r.id]; return v >= 1 && v <= 50 ? v : b; };
 const ratioOf = r => { const b = baseServ(r); return b ? servOf(r) / b : 1; };
 const isHead = t => /^[A-ZÁ-Ž][^:]{2,28}:$/.test(t.trim());
+/* čistá voda (ne „voda + dashi“) se nekupuje */
+const isWater = t => /^([\d.,\s]*(ml|l)\s+)?(ledov\w+ |studen\w+ |perliv\w+ )?vody$|^miska vody/.test(norm(t).replace(/\([^)]*\)/g, '').trim());
 
 /* množství na začátku suroviny do vlastního sloupce */
 const UNIT = '(?:kg|g|ml|dl|l|cm|mm|lžíce|lžic|lžička|lžičky|lžiček|stroužky|stroužek|stroužků|plátky|plátků|plátek|hrnek|hrnky|hrnků|ks|kusy|listy|list|svazek|svazky|hrst|hrsti|špetka|vejce)';
@@ -621,14 +623,97 @@ function cartAdd(items, src) {
   });
   save(); renderCart(); badge();
 }
-function cartRow(c, i) {
-  return '<li class="crow"><button class="tick" data-cart="' + i + '" aria-pressed="' + c.done + '"><span class="chk">' + ico('check') + '</span>' +
-    '<span class="t">' + cz(c.t) + (c.src && c.src.length ? '<small>' + cz(c.src.join(', ')) + '</small>' : '') + '</span></button>' +
-    '<button class="ib" data-cartdel="' + i + '" aria-label="Smazat ' + esc(c.t) + '">' + ico('close') + '</button></li>';
+/* --- obchod a oddělení (jen roztřídění, žádná nová fakta) --- */
+const DEPTS = [
+  ['maso', 'Maso a ryby', /hovez|veprov|kurec|kure\b|kuret|bucek|bucku|krkovic|kotlet|slanin|sunk|losos|tunak|krevet|sumec|pangas|tresk|morsk\w* plod|krab|kachn|maso|kosti|kridel|stehn|parek|surimi|jikry|kaviar/],
+  ['chlaz', 'Chlazené a vejce', /vejce|vajec|zloutek|mlek|masl[ao]\b|smetan|syr\b|mozzarel|jogurt|tofu|kimchi|gnocchi/],
+  ['omacky', 'Omáčky, ocet a koření', /ocet|octa|omack|olej|\bsol[i]?\b|\bsul\b|pepr|cukr|\bmed[u]?\b|koreni|badyan|skoric|hrebic|sezam|vino|vina\b|kecup|majonez|sriracha|horcic|dashi|miso|gochujang|garam|kari|sladk\w* papri|wasabi|zazvor nakl|nakladan\w* zazvor|chilli vlock|arasidov\w* masl/],
+  ['zel', 'Zelenina, ovoce a bylinky', /cibul|cesnek|zazvor|mrkev|mrkve|okurk|salat|zeli|paprik|rajc|citron|limet|koriandr|bazalk|mat[ay]\b|pazitk|porek|houb|shiitake|hriby|zampion|hliv|brambor|batat|avokad|mang|ananas|hrusk|jablk|chilli|spenat|cuket|redkev|redkv|edamame|hrasek|hrasku|klick|salotk|celer|kedlub|brokolic|pak choi|polnicek|rerich|rukol|kukuric|citronov\w* trav/],
+  ['ryze', 'Rýže, nudle a mouka', /ryz[ei]|ryzov|nudl|mouk|strouhank|panko|skrob|udon|soba|ramen|tteok|papir/],
+  ['sus', 'Sušené a konzervy', /nori|wakame|konzerv|bambus|arasid|smazen\w* cibulk/],
+  ['ost', 'Ostatní', /./]
+];
+const SHOP_ORDER = [['asia', 'Asijský obchod'], ['market', 'Supermarket']];
+/* asijský obchod: položky asijského regálu ve spíži; „v marketech“ v textu receptu má přednost */
+const ASIA_RE = /rybi omack|ryb\w* omack|\bnori\b|ryzov\w* papir|bambusov|citronov\w* trav|ramen nudl|shiitake|thajsk\w* bazalk|sriracha|tteok/;
+function shopOf(t) {
+  const n = norm(t);
+  if (/v market|z bezneho marketu|bezne v market/.test(n)) return 'market';
+  if (DATA.pantry.buy.some(p => { const re = pantryRe(p); return re && re.test(n); }) || ASIA_RE.test(n)) return 'asia';
+  return 'market';
+}
+const deptOf = t => { const n = norm(t); return DEPTS.find(d => d[2].test(n))[0]; };
+
+/* --- slučování stejných surovin --- */
+const Q_RE = /^(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|\d*[½¼¾⅓⅔⅛])(?:\s+(\S+))?$/;
+const UNIT_BASE = {g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], dl: ['ml', 100], l: ['ml', 1000], cm: ['cm', 1]};
+function parseQty(q) {
+  const m = Q_RE.exec(q.replace(/ /g, ' ').trim()); if (!m) return null;
+  let v = m[1];
+  const mix = /^(\d+)([½¼¾⅓⅔⅛])$/.exec(v);
+  const num = mix ? +mix[1] + FRAC[mix[2]] : parseNum(v);
+  if (!isFinite(num)) return null;
+  const u = m[2] || '';
+  if (UNIT_BASE[u]) return {n: num * UNIT_BASE[u][1], fam: UNIT_BASE[u][0], unit: UNIT_BASE[u][0]};
+  if (u && UIDX[u] != null) return {n: num, fam: 'u' + UIDX[u], unit: u};
+  if (!u) return {n: num, fam: '', unit: ''};
+  return null;
+}
+/* klíč pro sloučení: bez závorek a variant, slova zkrácená o koncovku (cibulka = cibulky) */
+const mergeKey = name => norm(name).replace(/\([^)]*\)/g, ' ').split(/[,;+]| nebo | na /)[0].trim().split(/\s+/)
+  .map(w => w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) : w).join(' ');
+function cartGroups() {
+  const map = new Map();
+  S.cart.forEach((c, i) => {
+    const s = splitIng(c.t);
+    /* „4 vejce natvrdo“: vejce jsou surovina, ne jednotka */
+    const ve = /^(.+?)\s+vejce$/.exec(s.q);
+    if (ve) { s.q = ve[1]; s.name = 'vejce ' + s.name; }
+    const k = s.q ? 'q:' + mergeKey(s.name) : 't:' + norm(c.t).trim();
+    if (!map.has(k)) map.set(k, {idx: [], parts: [], src: [], name: s.q ? s.name : c.t, t: c.t});
+    const g = map.get(k);
+    g.idx.push(i); g.parts.push(s.q); c.src.forEach(x => { if (g.src.indexOf(x) < 0) g.src.push(x); });
+  });
+  return Array.from(map.values()).map(g => {
+    g.done = g.idx.every(i => S.cart[i].done);
+    g.shop = shopOf(g.t); g.dept = deptOf(g.t);
+    if (g.idx.length === 1) { g.label = S.cart[g.idx[0]].t; g.q = ''; return g; }
+    /* sečíst zvlášť každou jednotku (g, ml, lžíce, lžičky, kusy…) */
+    const fams = new Map(), raw = [];
+    g.parts.forEach(q => {
+      const v = parseQty(q);
+      if (!v) { raw.push(q); return; }
+      const f = fams.get(v.fam) || {n: 0, unit: v.unit}; f.n += v.n; fams.set(v.fam, f);
+    });
+    const out = [];
+    fams.forEach((f, fam) => {
+      let sum = f.n, unit = f.unit;
+      if (unit === 'g' && sum >= 1000 && sum % 100 === 0) { sum /= 1000; unit = 'kg'; }
+      if (unit === 'ml' && sum >= 1000 && sum % 100 === 0) { sum /= 1000; unit = 'l'; }
+      const num = fmtNum(sum).replace('.', ',');
+      out.push(!unit ? num + '×' : num + ' ' + (UIDX[unit] != null ? unitForm(num, unit) : unit));
+    });
+    g.q = out.concat(raw).join(' + ');
+    g.label = g.q + ' ' + g.name;
+    return g;
+  });
+}
+function cartRow(g) {
+  const ids = g.idx.join(','), t = g.idx.length > 1 ? '<b>' + cz(g.q) + '</b> ' + cz(g.name) : cz(g.label);
+  return '<li class="crow"><button class="tick" data-cart="' + ids + '" aria-pressed="' + g.done + '"><span class="chk">' + ico('check') + '</span>' +
+    '<span class="t">' + t + (g.src.length ? '<small>' + cz(g.src.join(', ')) + '</small>' : '') + '</span></button>' +
+    '<button class="ib" data-cartdel="' + ids + '" aria-label="Smazat ' + esc(stripTags(g.label)) + '">' + ico('close') + '</button></li>';
+}
+/* otevřené položky: obchod → oddělení */
+function cartTree(groups) {
+  return SHOP_ORDER.map(([sk, sn]) => {
+    const inShop = groups.filter(g => g.shop === sk);
+    return {key: sk, name: sn, n: inShop.length,
+      depts: DEPTS.map(d => ({key: d[0], name: d[1], items: inShop.filter(g => g.dept === d[0])})).filter(d => d.items.length)};
+  }).filter(s => s.n);
 }
 function renderCart() {
-  const idx = S.cart.map((c, i) => [c, i]);
-  const open = idx.filter(([c]) => !c.done), done = idx.filter(([c]) => c.done);
+  const groups = cartGroups(), open = groups.filter(g => !g.done), done = groups.filter(g => g.done);
   $('#cart-dek').textContent = open.length ? open.length + ' ' + plural(open.length, 'položka', 'položky', 'položek') + ' k nákupu' : 'Seznam je prázdný';
   $('#cart').innerHTML =
     '<form class="addrow" id="cart-form"><label class="sr" for="cart-new">Přidat položku</label>' +
@@ -637,13 +722,14 @@ function renderCart() {
     (S.cart.length ? '<div class="tools"><button class="link" id="cart-share">' + ico('share') + 'Sdílet</button>' +
       (done.length ? '<button class="link" id="cart-clear-done">Smazat odškrtnuté</button>' : '') +
       '<button class="link" id="cart-clear">Vyprázdnit</button></div>' : '') +
-    (open.length ? '<ul class="clist">' + open.map(([c, i]) => cartRow(c, i)).join('') + '</ul>'
+    (open.length ? cartTree(open).map(sh => '<section class="shop" aria-labelledby="shop-' + sh.key + '"><h2 class="subh disp" id="shop-' + sh.key + '">' + sh.name + '<span>' + sh.n + '</span></h2>' +
+        sh.depts.map(d => '<h3 class="dept">' + d.name + '</h3><ul class="clist">' + d.items.map(cartRow).join('') + '</ul>').join('') + '</section>').join('')
       : '<p class="empty"><b>Nic k nákupu</b>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně.</p>') +
-    (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(([c, i]) => cartRow(c, i)).join('') + '</ul>' : '');
+    (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(cartRow).join('') + '</ul>' : '');
 }
 const cartText = () => 'Nákup – Kuchařka\n' + S.cart.filter(c => !c.done).map(c => '• ' + c.t).join('\n');
 function badge() {
-  const n = S.cart.filter(c => !c.done).length, d = $('#cart-badge');
+  const n = cartGroups().filter(g => !g.done).length, d = $('#cart-badge');
   d.hidden = !n; d.textContent = n > 99 ? '99' : n;
 }
 
@@ -812,9 +898,9 @@ function addCartSheet(id) {
   const r = byId[id], ratio = ratioOf(r);
   const rows = r.ing.map((t, i) => {
     if (isHead(t)) return '';
-    const owned = ownedLine(t);
-    return '<label class="opt"><input type="checkbox" data-ci="' + i + '"' + (owned ? '' : ' checked') + '>' +
-      '<span class="t">' + ingHTML(t, ratio) + (owned ? '<small>máš ve spíži</small>' : '') + '</span></label>';
+    const owned = ownedLine(t), water = isWater(t);
+    return '<label class="opt"><input type="checkbox" data-ci="' + i + '"' + (owned || water ? '' : ' checked') + '>' +
+      '<span class="t">' + ingHTML(t, ratio) + (owned ? '<small>máš ve spíži</small>' : water ? '<small>voda z kohoutku</small>' : '') + '</span></label>';
   }).join('');
   sheet('Na nákup', '<p class="sh-lede small">' + cz(r.name) + (baseServ(r) ? ' · ' + servOf(r) + ' ' + plural(servOf(r), 'porce', 'porce', 'porcí') : '') + '</p>' + rows +
     '<div class="foot" data-sec="' + r.sec + '"><button class="btn wide" id="do-addcart">Přidat vybrané</button></div>');
@@ -963,9 +1049,18 @@ document.addEventListener('click', e => {
 
   /* nákup */
   const cr = hit('[data-cart]');
-  if (cr) { const it = S.cart[+cr.dataset.cart]; if (it) { it.done = !it.done; save(); renderCart(); badge(); } return; }
+  if (cr) {
+    const ids = cr.dataset.cart.split(',').map(Number).filter(i => S.cart[i]);
+    const to = !ids.every(i => S.cart[i].done);
+    ids.forEach(i => { S.cart[i].done = to; });
+    save(); renderCart(); badge(); return;
+  }
   const cdl = hit('[data-cartdel]');
-  if (cdl) { S.cart.splice(+cdl.dataset.cartdel, 1); save(); renderCart(); badge(); return; }
+  if (cdl) {
+    const ids = cdl.dataset.cartdel.split(',').map(Number);
+    S.cart = S.cart.filter((c, i) => ids.indexOf(i) < 0);
+    save(); renderCart(); badge(); return;
+  }
   if (hit('#cart-share')) { shareCart(); return; }
   if (hit('#cart-clear-done')) { S.cart = S.cart.filter(c => !c.done); save(); renderCart(); badge(); return; }
   if (hit('#cart-clear')) { if (confirm('Vyprázdnit celý nákupní seznam?')) { S.cart = []; save(); renderCart(); badge(); } return; }
@@ -1026,7 +1121,7 @@ function planToCart() {
   let n = 0;
   Object.keys(S.plan).forEach(d => {
     const r = byId[S.plan[d]]; if (!r) return;
-    const items = r.ing.filter(t => !isHead(t) && !ownedLine(t)).map(t => scaleText(t, ratioOf(r)));
+    const items = r.ing.filter(t => !isHead(t) && !ownedLine(t) && !isWater(t)).map(t => scaleText(t, ratioOf(r)));
     cartAdd(items, r.name); n += items.length;
   });
   toast(n ? n + ' ' + plural(n, 'položka', 'položky', 'položek') + ' na nákupu (bez toho, co máš ve spíži)' : 'Plán je prázdný');
