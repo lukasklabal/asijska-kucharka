@@ -489,6 +489,7 @@ function detailHTML(r) {
     '<div class="sech"><h2 class="disp">Suroviny</h2><span id="d-serv">' + servHTML(r) + '</span></div>' +
     '<p class="d-note" id="d-note">' + servNote(r) + '</p>' +
     '<ul class="ings" id="d-ings">' + ingRows(r) + '</ul>' +
+    glossRow(r) +
     '<div class="sech"><h2 class="disp">Postup</h2><span class="small">' + r.steps.length + ' ' + plural(r.steps.length, 'krok', 'kroky', 'kroků') + '</span></div>' +
     '<ol class="steps">' + r.steps.map((s, i) => '<li><span class="sn" aria-hidden="true">' + (i + 1) + '</span><p>' + stepHTML(s, i) + '</p></li>').join('') + '</ol>' +
     (r.tip ? '<aside class="tip"><p class="disp-i">' + cz(r.tip) + '</p></aside>' : '') +
@@ -863,6 +864,45 @@ function renderPantry() {
     '<h2 class="subh disp">Základ, který mívám doma</h2><ul class="clist">' + have.map(row).join('') + '</ul>';
 }
 
+/* =================== slovníček a náhrady =================== */
+/* Obsah je v data.json (glossary) i se zdroji; tady se jen páruje se surovinami receptů. */
+const GLOSS = () => DATA.glossary || [];
+const glossRe = g => g._re || (g._re = new RegExp(g.match));
+const glossFor = r => GLOSS().filter(g => r.ing.some(t => glossRe(g).test(norm(t))));
+const glossUses = g => R.filter(r => r.ing.some(t => glossRe(g).test(norm(t))));
+function glossRow(r) {
+  const gs = glossFor(r);
+  if (!gs.length) return '';
+  return '<div class="gloss-row"><h3 class="small">Co to je a čím nahradit</h3><div class="gl-chips">' +
+    gs.map(g => '<button class="tg" data-gl="' + g.key + '">' + cz(g.name.split('(')[0].trim()) + '</button>').join('') + '</div></div>';
+}
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+const srcHTML = list => list && list.length ? '<small class="gl-src">Zdroj: ' + list.map(u => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(host(u)) + '</a>').join(', ') + '</small>' : '';
+function glossSheet(key) {
+  const g = GLOSS().find(x => x.key === key); if (!g) return;
+  const src = g.src || {}, uses = glossUses(g);
+  const pl = DATA.pantry.buy.concat(DATA.pantry.have).find(t => glossRe(g).test(norm(t)));
+  const inMarket = R.some(r => r.ing.some(t => glossRe(g).test(norm(t)) && /v market|z bezneho marketu/.test(norm(t))));
+  const shop = shopOf(g.name.split('(')[0]) === 'asia' ? 'asijský obchod' : 'supermarket';
+  sheet(g.name,
+    '<div class="gl">' +
+    '<section><h3>Co to je</h3><p>' + cz(g.what) + '</p>' + srcHTML(src.what) + '</section>' +
+    '<section><h3>Čím nahradit</h3>' + (g.sub ? '<p>' + cz(g.sub) + '</p>' + srcHTML(src.sub) : '<p class="mute">Ověřenou náhradu zdroje neuvádějí. Pokud ji recept zmiňuje, najdeš ji přímo u suroviny.</p>') + '</section>' +
+    '<section><h3>Skladování</h3>' + (g.keep ? '<p>' + cz(g.keep) + '</p>' + srcHTML(src.keep) : '<p class="mute">Zdroje skladování neuvádějí.</p>') + '</section>' +
+    '<section><h3>Kde koupit</h3><p>Na nákupním seznamu v\u00a0sekci ' + shop + '.' + (inMarket ? ' Podle receptu bývá i v\u00a0běžném marketu.' : '') + '</p></section>' +
+    '<section><h3>V kuchařce</h3><p>' + (uses.length ? 'V\u00a0' + uses.length + ' ' + plural(uses.length, 'receptu', 'receptech', 'receptech') + ': ' + uses.slice(0, 6).map(r => cz(r.name)).join(', ') + (uses.length > 6 ? ' a další' : '') + '.' : 'Zatím v žádném receptu.') + '</p></section>' +
+    (pl ? '<ul class="clist gl-have"><li><button class="tick" data-pantry="' + esc(pantryKey(pl)) + '" aria-pressed="' + pantryHas(pl) + '"><span class="chk">' + ico('check') + '</span><span class="t"><b>Mám doma</b><small>' + cz(pl.split('—')[0].trim()) + '</small></span></button></li></ul>' : '') +
+    '</div>');
+}
+function glossList() {
+  const gs = GLOSS().slice().sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+  if (!gs.length) return '';
+  return '<h2 class="subh disp" id="h-gloss">Slovníček<span>' + gs.length + '</span></h2>' +
+    '<p class="small gl-note">' + cz(DATA.glossaryNote || '') + '</p>' +
+    '<ul class="opts gl-list" aria-labelledby="h-gloss">' + gs.map(g =>
+      '<li><button class="opt" data-gl="' + g.key + '"><span class="t">' + cz(g.name) + '<small>' + cz(g.what.split(/[;–]/)[0].replace(/\.$/, '').trim()) + '</small></span>' + ico('next') + '</button></li>').join('') + '</ul>';
+}
+
 /* =================== nastavení =================== */
 function renderSettings() {
   const ids = Object.keys(S.cooked).filter(k => S.cooked[k] && S.cooked[k].n);
@@ -1197,7 +1237,14 @@ document.addEventListener('click', e => {
 
   /* spíž */
   const pn = hit('[data-pantry]');
-  if (pn) { const k = pn.dataset.pantry; S.pantry[k] = !S.pantry[k]; if (!S.pantry[k]) delete S.pantry[k]; save(); renderPantry(); return; }
+  if (pn) {
+    const k = pn.dataset.pantry; S.pantry[k] = !S.pantry[k]; if (!S.pantry[k]) delete S.pantry[k];
+    save(); renderPantry();
+    if (pn.closest('#sheet')) pn.setAttribute('aria-pressed', !!S.pantry[k]);
+    if (curDetail) refreshIngs();
+    return;
+  }
+  const gl = hit('[data-gl]'); if (gl) { glossSheet(gl.dataset.gl); return; }
 
   /* domů */
   const ix = hit('[data-idx]');

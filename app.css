@@ -232,6 +232,19 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:var(--s3) var(--m) 0;padding:4px;border-radius:var(--r-m);background:var(--sunk)}
 .seg button{min-height:var(--hit);border-radius:9px;font-size:var(--t-s);font-weight:600;color:var(--soft);text-align:center}
 .seg button[aria-checked="true"]{background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px var(--hair)}
+.gloss-row{margin:var(--s5) var(--m) 0}
+.gloss-row h3{font-weight:600;color:var(--mute);font-size:var(--t-xs)}
+.gl-chips{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s2);margin-top:var(--s3)}
+.gl{padding:0 var(--m) var(--s4)}
+.gl section{padding:var(--s3) 0;border-top:1px solid var(--hair)}
+.gl section:first-child{border-top:0;padding-top:0}
+.gl h3{font-size:var(--t-xs);font-weight:600;color:var(--mute);margin-bottom:var(--s1)}
+.gl p{font-size:var(--t-m);line-height:1.5}
+.gl p.mute{color:var(--soft);font-size:var(--t-s)}
+.gl-src{display:block;margin-top:var(--s1);font-size:var(--t-xs);color:var(--mute)}
+.gl-src a{color:var(--soft);text-decoration:underline;text-underline-offset:2px;display:inline-block;padding:6px 0}
+.gl-have{margin:var(--s2) 0 0;border-top:1px solid var(--hair)}
+.gl-note{padding:var(--s2) var(--m) 0;color:var(--mute)}
 .jour{margin:var(--s2) var(--m) 0}
 .jour li + li a{border-top:1px solid var(--hair)}
 .jour a{display:flex;gap:var(--s3);align-items:flex-start;padding:var(--s3) 0;min-height:var(--hit)}
