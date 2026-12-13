@@ -861,7 +861,8 @@ function renderPantry() {
   $('#pantry-n').textContent = (n + have.filter(pantryHas).length) + ' z ' + (buy.length + have.length);
   $('#pantry').innerHTML = '<p class="lede p-lede">' + cz(DATA.pantry.lede) + '</p>' +
     '<h2 class="subh disp">Asijský regál<span>' + n + ' z ' + buy.length + ' doma</span></h2><ul class="clist">' + buy.map(row).join('') + '</ul>' +
-    '<h2 class="subh disp">Základ, který mívám doma</h2><ul class="clist">' + have.map(row).join('') + '</ul>';
+    '<h2 class="subh disp">Základ, který mívám doma</h2><ul class="clist">' + have.map(row).join('') + '</ul>' +
+    glossList();
 }
 
 /* =================== slovníček a náhrady =================== */
