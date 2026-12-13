@@ -482,3 +482,16 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .empty p{margin-top:var(--s1)}
 .e-small{padding:var(--s4) var(--m) var(--s6)}
 .e-small .e-ph{max-width:260px}
+
+/* ---------- doladění ---------- */
+/* vodorovné pruhy: měkký okraj napoví, že jdou posunout */
+.idx,.filt{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+/* odezva karet na klepnutí */
+.rc .ph,.duo-it .ph,.lead .ph,.row .ph,.cont .ct .ph,.tinv-b .ph{transition:transform .2s var(--ease)}
+.rc > a:active .ph,.duo-it > a:active .ph,.lead > a:active .ph,.row > a:active .ph,.ct:active .ph,.tinv-b:active .ph{transform:scale(.97)}
+.cu{transition:transform .2s var(--ease)}
+.cu:active{transform:scale(.98)}
+.gl-tg{padding-left:4px}
+@media (prefers-reduced-motion:reduce){
+  .rc > a:active .ph,.duo-it > a:active .ph,.lead > a:active .ph,.row > a:active .ph,.ct:active .ph,.tinv-b:active .ph,.cu:active{transform:none}
+}

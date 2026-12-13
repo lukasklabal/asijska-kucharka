@@ -129,7 +129,7 @@ svg.i.fill{fill:currentColor}
 .link{min-height:var(--hit);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:var(--t-s);color:var(--c-ink)}
 
 /* přepínací štítek (filtry) */
-.tg{height:36px;padding:0 13px;border:1px solid var(--hair);border-radius:6px;font-size:var(--t-s);color:var(--soft);
+.tg{height:36px;padding:0 14px;border:1px solid var(--hair);border-radius:var(--r-pill);font-size:var(--t-s);color:var(--soft);
   white-space:nowrap;position:relative;display:inline-flex;align-items:center;gap:6px;flex:none}
 .tg::after{content:"";position:absolute;inset:-6px -2px}
 .tg[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}

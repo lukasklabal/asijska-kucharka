@@ -1,6 +1,6 @@
 /* Kuchařka – offline cache.
    Při KAŽDÉM nasazení zvednout verzi SHELL, jinak iPhone ukazuje starou verzi. */
-const SHELL = 'kucharka-shell-v24';
+const SHELL = 'kucharka-shell-v25';
 const IMGS = 'kucharka-img-v1';
 const FILES = ['./', 'index.html', 'system.css', 'app.css', 'app.js', 'data.json', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
