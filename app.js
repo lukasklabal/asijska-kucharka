@@ -452,6 +452,9 @@ function renderRails() {
   const fav = R.filter(r => S.fav[r.id]);
   if (fav.length) h += railHTML('fav', 'Oblíbené', fav.map(rcHTML).join(''),
     fav.length > 3 ? '<button class="link" data-more="fav">Všech ' + fav.length + '</button>' : '');
+  if (!S.prefs.tourDone) h = '<div class="tinv"><button class="tinv-b" data-tour><span class="ph"><img src="img/hero-su.webp" alt="" decoding="async"></span>' +
+    '<span class="t"><b class="disp">Prohlídka aplikace</b><span>8 krátkých obrazovek, co všechno kuchařka umí</span></span>' + ico('next') + '</button>' +
+    '<button class="ib" data-tourhide aria-label="Skrýt pozvánku na prohlídku">' + ico('close') + '</button></div>' + h;
   $('#rails').innerHTML = h;
 }
 function jumpAll() {
@@ -489,9 +492,10 @@ function hideLayer(name) {
   else if (name === 'cook') hideCook();
   else if (name === 'detail') hideDetail();
   else if (name === 'settings') hideSettings();
+  else if (name === 'tour') hideTour();
 }
 function syncOverlay() {
-  const any = !$('#detail').hidden || !$('#cook').hidden || !$('#settings').hidden;
+  const any = !$('#detail').hidden || !$('#cook').hidden || !$('#settings').hidden || !$('#tour').hidden;
   document.body.classList.toggle('overlay', any);
   renderTimers();
 }
@@ -1008,6 +1012,7 @@ function renderSettings() {
       '<li><button class="opt" id="set-import"><span class="t">Obnovit ze zálohy</span>' + ico('next') + '</button></li>' +
       '<li><button class="opt danger" id="set-reset"><span class="t">Smazat všechna moje data</span>' + ico('trash') + '</button></li></ul>' +
     '<h2 class="subh disp">Pomoc</h2><ul class="opts">' +
+      '<li><button class="opt" data-tour><span class="t">Prohlídka aplikace</span>' + ico('next') + '</button></li>' +
       '<li><button class="opt" id="set-info"><span class="t">Co aplikace umí</span>' + ico('next') + '</button></li>' +
       '<li><button class="opt" id="set-install"><span class="t">Přidat na plochu iPhonu</span>' + ico('next') + '</button></li></ul>' +
     '<p class="small s-foot">Všechno zůstává jen v tomhle telefonu. Nic se nikam neodesílá.</p>';
@@ -1294,7 +1299,8 @@ function cookIngsSheet() {
 }
 
 const GUIDE = [
-  ['Hledání a filtry', 'Lupa nahoře hledá v názvech, popisech i surovinách, diakritiku psát nemusíš. Pod hlavičkou vybereš kuchyni a filtry (do 30 minut, snadné, oblíbené, mám doma).'],
+  ['Hledání a filtry', 'Pole pod titulní fotkou hledá v názvech, popisech i surovinách, diakritiku psát nemusíš. Kostka vedle vybere recept za tebe. Karusel Kuchyně a filtry u Všech receptů zúží výběr (do 30 minut, snadné, oblíbené, mám doma).'],
+  ['Ovládání', 'Dole přepínáš Recepty, Nákup, Plán a Spíž; klepnutím na právě otevřený panel se vrátíš nahoru. Spodní panely zavřeš tažením dolů, křížkem nebo klepnutím mimo. Měsíc nebo slunce vpravo nahoře přepíná tmavý a světlý režim.'],
   ['Přepočet porcí', 'V receptu nastavíš počet porcí a všechna množství se přepočítají, i na nákupním seznamu.'],
   ['Vaření krok za krokem', 'Jeden krok přes celou obrazovku. Klepni vpravo pro další krok, vlevo pro předchozí, nebo přejeď prstem. Displej nezhasne a appka si pamatuje, kde jsi skončil.'],
   ['Časovače', 'Každý čas v postupu je tlačítko. Odpočet běží i po zhasnutí displeje a ukáže se dole na každé obrazovce.'],
@@ -1304,6 +1310,73 @@ const GUIDE = [
   ['Deník a vlastní fotky', 'U receptu si zapíšeš poznámku, hodnocení a kolikrát jsi ho vařil, omylem zapsané vaření vrátíš z oznámení. Přehled najdeš v nastavení. Ilustrační fotku můžeš nahradit svou.'],
   ['Offline a zálohy', 'Po prvním otevření funguje kuchařka i bez signálu. V nastavení si data zálohuješ do souboru a obnovíš na jiném telefonu. Před obnovením uvidíš, co záloha obsahuje.']
 ];
+/* =================== prohlídka =================== */
+const mk = {
+  search: () => '<div class="tm tm-search"><span class="f">' + ico('search') + 'tofu</span><span class="d">' + ico('dice') + '</span></div>',
+  serv: () => '<div class="tm"><p class="tm-k">Suroviny</p><div class="tm-st"><span>' + ico('minus') + '</span><b>4</b><span>' + ico('plus') + '</span></div>' +
+    '<p class="tm-ing"><b>600 g</b> hovězího</p><p class="tm-ing off"><b>5 lžic</b> sójové omáčky <i>doma</i></p></div>',
+  cook: () => '<div class="tm"><div class="tm-prog"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>' +
+    '<p class="tm-k">Krok 3 z 5</p><span class="tm-tmr">' + ico('timer') + '10:00</span></div>',
+  cart: () => '<div class="tm tm-cart"><p class="tm-k">Asijský obchod</p><p class="tm-ck">' + ico('check') + 'gochujang</p><p class="tm-k">Supermarket · Zelenina</p>' +
+    '<p class="tm-ck on">' + ico('check') + 'jarní cibulka</p><p class="tm-ck">' + ico('check') + 'zázvor</p></div>',
+  plan: () => '<div class="tm"><p class="tm-k">Na kdy</p><p class="tm-tl"><b>15:30</b>marinovat</p><p class="tm-tl"><b>18:40</b>začít vařit</p><p class="tm-tl on"><b>19:00</b>na stole</p></div>',
+  pantry: () => '<div class="tm"><p class="tm-ck on">' + ico('check') + 'sezamový olej</p><p class="tm-ck on">' + ico('check') + 'rýžové nudle</p><p class="tm-ck">' + ico('check') + 'gochujang</p></div>',
+  nav: () => '<div class="tm tm-nav"><span class="g"></span><div class="tb"><span class="on">' + ico('bowl') + '</span><span>' + ico('bag') + '</span><span>' + ico('cal') + '</span><span>' + ico('jar') + '</span></div>' +
+    '<div class="tt"><span>' + ico('moon') + '</span><span>' + ico('sun') + '</span></div></div>'
+};
+function tourSlides() {
+  const img = id => byId[id] ? photoOf(byId[id]) : 'img/cover.webp';
+  return [
+    {img: 'img/cover.webp', t: 'Kuchařka do kapsy', p: R.length + ' receptů z Vietnamu, Koreje, Japonska a sushi. Funguje i bez signálu a všechno, co si uložíš, zůstává v tomhle telefonu.'},
+    {img: 'img/hero-vn.webp', m: 'search', t: 'Najdi, na co máš chuť', p: 'Hledej podle názvu i suroviny, diakritiku psát nemusíš. Kostka vybere recept za tebe, karusel Kuchyně zúží výběr.'},
+    {img: img('kr-3'), m: 'serv', t: 'Recept na míru', p: 'Nastav porce a množství se přepočítají. Klepnutím surovinu odškrtneš, neznámé suroviny vysvětlí slovníček i s náhradou.'},
+    {img: img('vn-1'), m: 'cook', t: 'Vař krok za krokem', p: 'Jeden krok přes celou obrazovku a displej nezhasne. Každý čas v postupu je časovač, který běží, i když odejdeš jinam.'},
+    {img: 'img/hero-kr.webp', m: 'cart', t: 'Nákup podle obchodu', p: 'Taška v receptu přidá suroviny na seznam. Stejné věci se sečtou a seřadí podle obchodu a oddělení. Seznam pošleš jedním klepnutím.'},
+    {img: 'img/hero-jp.webp', m: 'plan', t: 'Plán a čas podávání', p: 'Rozvrhni recepty do týdne. Zadej, v kolik chceš jíst, a appka spočítá, kdy začít, včetně marinování.'},
+    {img: 'img/hero-su.webp', m: 'pantry', t: 'Spíž a slovníček', p: 'Odškrtni, co máš doma. Recept ukáže, co chybí, a na nákup se to nepřidá. Slovníček vysvětlí neznámé suroviny i s odkazem na zdroj.'},
+    {img: img('jp-2'), m: 'nav', t: 'Ovládání jedním palcem', p: 'Dole přepínáš panely, opakované klepnutí vrátí nahoru. Spodní panely zavřeš tažením dolů. Měsíc vpravo nahoře zapne tmavý režim.'}
+  ];
+}
+let tourI = 0;
+function openTour() {
+  const T = tourSlides(), el = $('#tour');
+  el.innerHTML = '<div class="tr-top"><span class="tr-n" id="tr-n" aria-live="polite"></span><button class="link" data-tourend>Přeskočit</button></div>' +
+    '<div class="tr-track" id="tr-track">' + T.map((x, i) =>
+      '<section class="tr-s" aria-roledescription="snímek" aria-label="' + (i + 1) + ' z ' + T.length + '"><div class="tr-ph"><img src="' + esc(x.img) + '" alt="" decoding="async"' + (i > 1 ? ' loading="lazy"' : '') + '>' + (x.m ? mk[x.m]() : '') + '</div>' +
+      '<div class="tr-tx"><h2 class="disp">' + cz(x.t) + '</h2><p>' + cz(x.p) + '</p></div></section>').join('') + '</div>' +
+    '<div class="tr-foot"><div class="tr-dots" role="group" aria-label="Snímky">' + T.map((x, i) => '<button data-tourdot="' + i + '" aria-label="Snímek ' + (i + 1) + ': ' + esc(x.t) + '"><i></i></button>').join('') + '</div>' +
+    '<button class="btn tr-next" id="tr-next" data-tournext>Další</button></div>';
+  if (el.hidden) pushLayer('tour');
+  el.hidden = false; document.body.classList.add('overlay');
+  tourI = 0; tourSync();
+  const tr = $('#tr-track');
+  let raf = 0;
+  tr.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const i = Math.round(tr.scrollLeft / tr.clientWidth); if (i !== tourI) { tourI = i; tourSync(); } }); }, {passive: true});
+  setTimeout(() => $('#tr-next').focus({preventScroll: true}), 60);
+}
+function tourSync() {
+  const n = $$('#tour .tr-s').length;
+  $$('#tour .tr-s').forEach((s, i) => { s.classList.toggle('on', i === tourI); s.setAttribute('aria-hidden', i !== tourI); s.inert = i !== tourI; });
+  $$('#tour [data-tourdot]').forEach((b, i) => b.setAttribute('aria-current', i === tourI ? 'step' : 'false'));
+  $('#tr-n').textContent = (tourI + 1) + ' z ' + n;
+  const last = tourI === n - 1;
+  $('#tr-next').textContent = last ? 'Začít vařit' : 'Další';
+  $('#tr-next').classList.toggle('go', last);
+  $('#tour [data-tourend]').style.visibility = last ? 'hidden' : '';
+}
+function tourGo(i) {
+  const tr = $('#tr-track'), n = $$('#tour .tr-s').length;
+  tourI = Math.max(0, Math.min(n - 1, i));
+  tr.scrollTo({left: tourI * tr.clientWidth, behavior: reduced() ? 'auto' : 'smooth'});
+  tourSync();
+}
+function hideTour() {
+  const el = $('#tour'); el.hidden = true; el.innerHTML = '';
+  if (!S.prefs.tourDone) { S.prefs.tourDone = true; save(); renderRails(); }
+  syncOverlay();
+}
+const endTour = () => closeLayer('tour');
+
 function infoSheet() {
   sheet('Co aplikace umí', '<dl class="guide">' + GUIDE.map(g => '<dt class="disp">' + cz(g[0]) + '</dt><dd>' + cz(g[1]) + '</dd>').join('') + '</dl>' +
     '<div class="foot"><button class="btn ink wide" data-close>Rozumím</button></div>');
@@ -1476,6 +1549,11 @@ document.addEventListener('click', e => {
     applyTheme(); renderAll(); renderSettings(); toast('Hotovo, čistý stůl'); return;
   }
   if (hit('#set-info')) { infoSheet(); return; }
+  if (hit('[data-tour]')) { openTour(); return; }
+  if (hit('[data-tourend]')) { endTour(); return; }
+  if (hit('[data-tournext]')) { if (tourI >= $$('#tour .tr-s').length - 1) endTour(); else tourGo(tourI + 1); return; }
+  const td = hit('[data-tourdot]'); if (td) { tourGo(+td.dataset.tourdot); return; }
+  if (hit('[data-tourhide]')) { S.prefs.tourDone = true; save(); renderRails(); return; }
   if (hit('#bk-go')) { applyBackup(); return; }
   if (hit('#set-install')) {
     sheet('Přidat na plochu', '<ol class="howto"><li>Otevři tuhle stránku v Safari.</li><li>Klepni na ikonu sdílení (čtvereček se šipkou).</li>' +
@@ -1524,7 +1602,11 @@ async function boot() {
   try { clearTimeout(window.__BOOT_TIMER__); } catch (e) {}
   S.timers.forEach(t => { if (!t.done && leftOf(t) === 0) t.done = true; });
   applyTheme(); renderAll(); runTick();
-  if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(infoSheet, 700); }
+  if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(openTour, 500); }
+  document.addEventListener('keydown', e => {
+    if ($('#tour').hidden) return;
+    if (e.key === 'ArrowRight') tourGo(tourI + 1); else if (e.key === 'ArrowLeft') tourGo(tourI - 1); else if (e.key === 'Escape') endTour();
+  });
 
   $('#detail').addEventListener('scroll', detailScroll, {passive: true});
 
