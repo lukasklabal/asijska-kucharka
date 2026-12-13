@@ -42,7 +42,7 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 /* hledání přes celou obrazovku */
 .sbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--s3);padding:calc(var(--safe-t) + var(--s2)) var(--m) var(--s2);background:var(--paper)}
 .sbar .link{flex:none;color:var(--ink);font-size:var(--t-m);padding:0 2px}
-.searchbar{flex:1;display:flex;align-items:center;gap:var(--s2);padding:0 4px 0 var(--s4);height:52px;
+.searchbar{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s2);padding:0 4px 0 var(--s4);height:52px;
   border:1.5px solid var(--ink);border-radius:16px;background:var(--sheet)}
 .searchbar svg.i{color:var(--mute)}
 .searchbar input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:var(--t-m);height:100%}
@@ -468,3 +468,17 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .tinv-b b{font-size:20px;line-height:1.1}
 .tinv-b .t span{font-size:var(--t-xs);color:var(--soft)}
 .tinv-b > svg.i{flex:none;color:var(--mute)}
+
+/* ---------- fotky slovníčku a prázdných stavů ---------- */
+.gl-ph{margin:0 0 var(--s4)}
+.gl-ph img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:18px;background:var(--sunk)}
+.gl-ph figcaption{margin-top:var(--s1);font-size:var(--t-xs);color:var(--mute)}
+.gl-tg{gap:8px;padding-left:5px}
+.gl-tg img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.gl-list .opt{gap:var(--s3)}
+.gl-list .ph{width:52px;height:52px;border-radius:12px;flex:none;overflow:hidden;background:var(--sunk)}
+.gl-list .ph img{width:100%;height:100%;object-fit:cover}
+.e-ph{display:block;width:100%;max-width:420px;aspect-ratio:3/2;object-fit:cover;border-radius:20px;margin-bottom:var(--s5);background:var(--sunk)}
+.empty p{margin-top:var(--s1)}
+.e-small{padding:var(--s4) var(--m) var(--s6)}
+.e-small .e-ph{max-width:260px}

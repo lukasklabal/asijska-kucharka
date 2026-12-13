@@ -1,6 +1,6 @@
 /* Kuchařka – offline cache.
    Při KAŽDÉM nasazení zvednout verzi SHELL, jinak iPhone ukazuje starou verzi. */
-const SHELL = 'kucharka-shell-v23';
+const SHELL = 'kucharka-shell-v24';
 const IMGS = 'kucharka-img-v1';
 const FILES = ['./', 'index.html', 'system.css', 'app.css', 'app.js', 'data.json', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
@@ -13,7 +13,9 @@ async function precacheImages() {
     const d = await (await fetch('data.json', {cache: 'no-store'})).json();
     const urls = d.recipes.map(r => r.img).filter(Boolean)
       .concat(d.recipes.map(r => r.img && r.img.replace(/^img\//, 'img/t/')).filter(Boolean))
-      .concat((d.sections || []).map(s => s.hero).filter(Boolean), d.cover ? [d.cover] : []);
+      .concat((d.sections || []).map(s => s.hero).filter(Boolean), d.cover ? [d.cover] : [])
+      .concat((d.glossary || []).map(g => g.img).filter(Boolean), (d.glossary || []).map(g => g.img && g.img.replace(/^img\/g\//, 'img/g/t/')).filter(Boolean))
+      .concat(Object.values(d.emptyImg || {}));
     const c = await caches.open(IMGS);
     await Promise.all(urls.map(async u => {
       if (await c.match(u)) return;

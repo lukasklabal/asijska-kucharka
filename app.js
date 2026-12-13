@@ -400,7 +400,7 @@ function renderHome() {
   } else if (l.length) {
     h = '<p class="res">' + l.length + ' ' + plural(l.length, 'recept', 'recepty', 'receptů') + '</p>' + l.map(rowHTML).join('');
   } else {
-    h = '<p class="empty"><b>Nic se netrefilo</b>Zkus jiné slovo nebo vypni některý filtr.</p>';
+    h = '<div class="empty">' + emptyImg('search') + '<b>Nic se netrefilo</b><p>Zkus jiné slovo nebo vypni některý filtr.</p></div>';
   }
   $('#feed').innerHTML = h;
   renderIdx(); renderFilt(); renderRails();
@@ -836,7 +836,7 @@ function renderCart() {
       '<button class="link" id="cart-clear">Vyprázdnit</button></div>' : '') +
     (open.length ? cartTree(open).map(sh => '<section class="shop" aria-labelledby="shop-' + sh.key + '"><h2 class="subh disp" id="shop-' + sh.key + '">' + sh.name + '<span>' + sh.n + '</span></h2>' +
         sh.depts.map(d => '<h3 class="dept">' + d.name + '</h3><ul class="clist">' + d.items.map(cartRow).join('') + '</ul>').join('') + '</section>').join('')
-      : '<div class="empty"><b>Nic k nákupu</b><p>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně nahoře.</p>' +
+      : '<div class="empty">' + emptyImg('cart') + '<b>Nic k nákupu</b><p>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně nahoře.</p>' +
         '<button class="btn ghost" data-goto="home">Vybrat recept</button></div>') +
     (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(cartRow).join('') + '</ul>' : '');
 }
@@ -956,12 +956,14 @@ function renderPantry() {
 const GLOSS = () => DATA.glossary || [];
 const glossRe = g => g._re || (g._re = new RegExp(g.match));
 const glossFor = r => GLOSS().filter(g => r.ing.some(t => glossRe(g).test(norm(t))));
+const glossThumb = g => g.img ? g.img.replace(/^img\/g\//, 'img/g/t/') : '';
+const emptyImg = k => (DATA.emptyImg || {})[k] ? '<img class="e-ph" src="' + esc(DATA.emptyImg[k]) + '" alt="" loading="lazy" decoding="async">' : '';
 const glossUses = g => R.filter(r => r.ing.some(t => glossRe(g).test(norm(t))));
 function glossRow(r) {
   const gs = glossFor(r);
   if (!gs.length) return '';
   return '<div class="gloss-row"><h3 class="small">Co to je a čím nahradit</h3><div class="gl-chips">' +
-    gs.map(g => '<button class="tg" data-gl="' + g.key + '">' + cz(g.name.split('(')[0].trim()) + '</button>').join('') + '</div></div>';
+    gs.map(g => '<button class="tg gl-tg" data-gl="' + g.key + '">' + (g.img ? '<img src="' + esc(glossThumb(g)) + '" alt="" loading="lazy" decoding="async">' : '') + cz(g.name.split('(')[0].trim()) + '</button>').join('') + '</div></div>';
 }
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
 const srcHTML = list => list && list.length ? '<small class="gl-src">Zdroj: ' + list.map(u => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(host(u)) + '</a>').join(', ') + '</small>' : '';
@@ -973,6 +975,7 @@ function glossSheet(key) {
   const shop = shopOf(g.name.split('(')[0]) === 'asia' ? 'asijský obchod' : 'supermarket';
   sheet(g.name,
     '<div class="gl">' +
+    (g.img ? '<figure class="gl-ph"><img src="' + esc(g.img) + '" alt="" decoding="async" width="1200" height="797"><figcaption>Ilustrační snímek, skutečný výrobek vypadá jinak</figcaption></figure>' : '') +
     '<section><h3>Co to je</h3><p>' + cz(g.what) + '</p>' + srcHTML(src.what) + '</section>' +
     '<section><h3>Čím nahradit</h3>' + (g.sub ? '<p>' + cz(g.sub) + '</p>' + srcHTML(src.sub) : '<p class="mute">Ověřenou náhradu zdroje neuvádějí. Pokud ji recept zmiňuje, najdeš ji přímo u suroviny.</p>') + '</section>' +
     '<section><h3>Skladování</h3>' + (g.keep ? '<p>' + cz(g.keep) + '</p>' + srcHTML(src.keep) : '<p class="mute">Zdroje skladování neuvádějí.</p>') + '</section>' +
@@ -985,9 +988,9 @@ function glossList() {
   const gs = GLOSS().slice().sort((a, b) => a.name.localeCompare(b.name, 'cs'));
   if (!gs.length) return '';
   return '<h2 class="subh disp" id="h-gloss">Slovníček<span>' + gs.length + '</span></h2>' +
-    '<p class="small gl-note">' + cz(DATA.glossaryNote || '') + '</p>' +
+    '<p class="small gl-note">' + cz(DATA.glossaryNote || '') + (DATA.photoNote ? ' ' + cz(DATA.photoNote) : '') + '</p>' +
     '<ul class="opts gl-list" aria-labelledby="h-gloss">' + gs.map(g =>
-      '<li><button class="opt" data-gl="' + g.key + '"><span class="t">' + cz(g.name) + '<small>' + cz(g.what.split(/[;–]/)[0].replace(/\.$/, '').trim()) + '</small></span>' + ico('next') + '</button></li>').join('') + '</ul>';
+      '<li><button class="opt" data-gl="' + g.key + '">' + (g.img ? '<span class="ph"><img src="' + esc(glossThumb(g)) + '" alt="" loading="lazy" decoding="async"></span>' : '') + '<span class="t">' + cz(g.name) + '<small>' + cz(g.what.split(/[;–]/)[0].replace(/\.$/, '').trim()) + '</small></span>' + ico('next') + '</button></li>').join('') + '</ul>';
 }
 
 /* =================== nastavení =================== */
@@ -1021,7 +1024,8 @@ function renderSettings() {
 function journalList() {
   const rows = Object.keys(S.cooked).filter(k => byId[k] && S.cooked[k] && (S.cooked[k].n || S.cooked[k].rate || S.cooked[k].note))
     .sort((a, b) => lastTime(S.cooked[b]) - lastTime(S.cooked[a]) || (S.cooked[b].n || 0) - (S.cooked[a].n || 0));
-  if (!rows.length) return '';
+  if (!rows.length) return '<h2 class="subh disp">Deník</h2><div class="empty e-small">' + emptyImg('journal') +
+    '<b>Zatím prázdný</b><p>V receptu klepni na Uvařeno dnes nebo dej hvězdičky. Tady pak uvidíš, co a kdy jsi vařil.</p></div>';
   return '<h2 class="subh disp" id="h-jour">Deník<span>' + rows.length + '</span></h2><ul class="jour" aria-labelledby="h-jour">' + rows.map(id => {
     const r = byId[id], c = S.cooked[id], rate = c.rate || 0;
     return '<li data-sec="' + r.sec + '"><a href="#' + id + '" data-open="' + id + '"><span class="ph"><img src="' + esc(thumbOf(r)) + '" alt="" loading="lazy"></span>' +
@@ -1032,7 +1036,8 @@ function journalList() {
   }).join('') + '</ul>';
 }
 function imgUrls() {
-  return R.filter(r => r.img).map(r => r.img).concat(R.filter(r => r.img).map(r => r.img.replace(/^img\//, 'img/t/')),(DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
+  return R.filter(r => r.img).map(r => r.img).concat(R.filter(r => r.img).map(r => r.img.replace(/^img\//, 'img/t/')),(DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : [],
+    GLOSS().filter(g => g.img).map(g => g.img), GLOSS().filter(g => g.img).map(glossThumb), Object.values(DATA.emptyImg || {}));
 }
 async function offlineStatus() {
   const el = $('#offline-v'); if (!el) return;
