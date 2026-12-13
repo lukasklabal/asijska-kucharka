@@ -200,6 +200,25 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .day .ib{color:var(--mute);margin-right:-10px}
 #plan .tools{padding-top:var(--s5)}
 #plan .tools .btn{flex:1 1 100%}
+.tm-lede{padding:var(--s3) var(--m) 0;color:var(--soft)}
+.tm-at{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin:var(--s4) var(--m) 0;padding:var(--s2) 0;border-bottom:1px solid var(--hair)}
+.tm-at label{font-size:var(--t-m)}
+.tm-at input{font-family:var(--f-display);font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums lining-nums;
+  min-height:var(--hit);border:0;background:none;color:var(--ink);text-align:right}
+.tm-pick{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s2);padding:var(--s4) var(--m) var(--s2)}
+.tl{margin:var(--s3) var(--m) 0;border-top:1px solid var(--rule)}
+.tl li{display:grid;grid-template-columns:96px 1fr;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--hair)}
+.tl .tw b{display:block;font-size:26px;line-height:1.05;color:var(--c-ink);font-variant-numeric:tabular-nums lining-nums}
+.tl .tw span{font-size:var(--t-xs);color:var(--mute)}
+.tl .tt{font-size:var(--t-m);line-height:1.4}
+.tl .tt small{display:block;font-size:var(--t-xs);color:var(--mute);margin-top:2px}
+.tl .tt small.rn{color:var(--c-ink);font-weight:600}
+.tl li.serve .tw b{color:var(--ink)}
+.tl .tw b.dw{font-size:19px;line-height:1.15}
+.tl li.serve .tt{font-family:var(--f-display);font-size:var(--t-xl);font-weight:600}
+.tm-hint{margin:var(--s4) var(--m) 0;font-size:var(--t-s);color:var(--soft)}
+.tm-hint b{font-weight:600;color:var(--ink)}
+.tm-empty{padding:var(--s4) var(--m);color:var(--mute)}
 
 /* ---------- nastavení ---------- */
 .s-head{display:flex;align-items:center;gap:var(--s3);padding:calc(var(--safe-t) + var(--s2)) var(--m) 0}

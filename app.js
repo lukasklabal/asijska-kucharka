@@ -32,7 +32,7 @@ function cz(t) {
 
 /* =================== stav =================== */
 const KEY = 'kucharka.v1';
-const DEF = {fav:{}, cooked:{}, cart:[], plan:{}, pantry:{}, serv:{}, ingdone:{}, cookStep:{}, timers:[],
+const DEF = {fav:{}, cooked:{}, cart:[], plan:{}, pantry:{}, serv:{}, ingdone:{}, cookStep:{}, timers:[], timing:{},
   prefs:{theme:'auto', wake:true}};
 const clone = o => JSON.parse(JSON.stringify(o));
 let S = load();
@@ -41,7 +41,7 @@ let S = load();
 function migrate(raw) {
   const s = Object.assign(clone(DEF), raw || {});
   s.prefs = Object.assign({}, DEF.prefs, (raw && raw.prefs) || {});
-  ['fav','cooked','plan','pantry','serv','ingdone','cookStep'].forEach(k => {
+  ['fav','cooked','plan','pantry','serv','ingdone','cookStep','timing'].forEach(k => {
     if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
   });
   if (!Array.isArray(s.cart)) s.cart = [];
@@ -752,7 +752,74 @@ function renderPlan() {
       (r ? '<button class="ib" data-dayclr="' + i + '" aria-label="Odebrat ' + esc(r.name) + ' z plánu">' + ico('close') + '</button>' : '') + '</li>';
   }).join('') + '</ul>' +
   (any ? '<div class="tools"><button class="btn ink" id="plan-tocart">' + ico('bag') + 'Suroviny týdne na nákup</button>' +
-    '<button class="link" id="plan-clear">Vymazat plán</button></div>' : '');
+    '<button class="link" id="plan-clear">Vymazat plán</button></div>' : '') +
+  timingHTML();
+}
+
+/* =================== rozvrh podle času podávání =================== */
+/* Jen z údajů v datech: celková doba receptu a čekání výslovně uvedená v postupu. */
+const WAIT_RE = /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(hodin\w*|hod\b|minut\w*|min\b|dn[yíů]\w*|den)/i;
+function waitsOf(r) {
+  const out = [];
+  if (!/\+/.test(r.time)) return out;
+  r.steps.forEach((st, i) => {
+    if (!/marin|mraz|zmraz|nech|odpoč/i.test(st)) return;
+    const m = WAIT_RE.exec(st); if (!m) return;
+    const mult = /^d/i.test(m[3]) ? 1440 : /^h/i.test(m[3]) ? 60 : 1;
+    const a = parseNum(m[1]) * mult, b = m[2] ? parseNum(m[2]) * mult : a;
+    if (Math.max(a, b) < 60) return;
+    const what = /marin/i.test(st) ? 'marinování' : /mraz/i.test(st) ? 'zamrazit' : 'nechat odpočinout';
+    out.push({step: i + 1, min: Math.min(a, b), max: Math.max(a, b), what: what, span: stripTags(cz(m[0])).replace(/\s+/g, '\u00a0').replace(/–/g, '\u2060–\u2060')});
+  });
+  return out;
+}
+const aheadHints = r => r.steps.map((st, i) => /přes noc|den předem/i.test(st) ? i + 1 : 0).filter(Boolean);
+function hm(m) {
+  const d = Math.floor(m / 1440), x = ((m % 1440) + 1440) % 1440;
+  return {d: d, t: Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0')};
+}
+function dayWord(d) { return d === 0 ? '' : d === -1 ? 'den předem' : (-d) + ' ' + plural(-d, 'den', 'dny', 'dní') + ' předem'; }
+function timeline(at, ids) {
+  const [h, mi] = at.split(':').map(Number), T = h * 60 + mi;
+  const ev = [], hints = [];
+  ids.forEach(id => {
+    const r = byId[id]; if (!r) return;
+    const total = minutesOf(r); if (total >= 999) return;
+    const waits = waitsOf(r);
+    const firstAfter = waits.length ? waits[waits.length - 1].step + 1 : 1;
+    waits.forEach(w => ev.push({at: T - total - w.max, latest: T - total - w.min, r: r,
+      text: (w.step > 1 ? 'Kroky 1–' + w.step : 'Krok 1') + ', ' + w.what + ' ' + w.span, days: w.min >= 1440}));
+    ev.push({at: T - total, r: r, text: (waits.length ? 'Pokračuj krokem ' + firstAfter : 'Začni vařit') + ' (' + stripTags(cz(r.time.split('+')[0].split('(')[0].trim())) + ')'});
+    aheadHints(r).forEach(n => hints.push({r: r, step: n}));
+  });
+  ev.sort((a, b) => a.at - b.at);
+  return {ev: ev, hints: hints, T: T};
+}
+function timingHTML() {
+  const planned = [];
+  Object.keys(S.plan).sort().forEach(d => { const id = S.plan[d]; if (byId[id] && planned.indexOf(id) < 0) planned.push(id); });
+  const tm = S.timing, at = /^\d{1,2}:\d{2}$/.test(tm.at || '') ? tm.at : '18:30';
+  const ids = (Array.isArray(tm.ids) ? tm.ids : []).filter(id => byId[id]);
+  const choices = planned.concat(ids.filter(id => planned.indexOf(id) < 0));
+  const tl = timeline(at, ids);
+  return '<section class="timing" aria-labelledby="h-timing"><h2 class="subh disp" id="h-timing">Na kdy</h2>' +
+    '<p class="small tm-lede">Vyber jídla a čas podávání. Rozvrh počítá s\u00a0celkovou dobou receptu a\u00a0s\u00a0čekáním, které je v\u00a0postupu.</p>' +
+    '<div class="tm-at"><label for="tm-at">Podávat v</label><input type="time" id="tm-at" value="' + at + '" step="300"></div>' +
+    '<div class="tm-pick" role="group" aria-label="Jídla do rozvrhu">' +
+      choices.map(id => '<button class="tg" data-tmr="' + id + '" aria-pressed="' + (ids.indexOf(id) >= 0) + '">' + cz(byId[id].name) + '</button>').join('') +
+      '<button class="tg out" id="tm-add">' + ico('plus') + 'Jiný recept</button></div>' +
+    (ids.length ? '<ol class="tl">' + tl.ev.map(e => {
+        const a = hm(e.at), l = e.latest != null ? hm(e.latest) : null;
+        const when = e.days ? '<b class="disp dw">' + dayWord(l.d) + '</b><span>nejpozději</span>'
+          : '<b class="disp">' + a.t + '</b><span>' + (dayWord(a.d) || (l ? 'nejdřív' : '')) + '</span>';
+        return '<li data-sec="' + e.r.sec + '"><span class="tw">' + when + '</span><span class="tt">' + cz(e.text) +
+          (l && !e.days ? '<small>nejpozději ' + l.t + (l.d ? ' (' + dayWord(l.d) + ')' : '') + '</small>' : '') +
+          '<small class="rn">' + cz(e.r.name) + '</small></span></li>';
+      }).join('') +
+      '<li class="serve"><span class="tw"><b class="disp">' + at + '</b><span></span></span><span class="tt">Podávej</span></li></ol>' +
+      (tl.hints.length ? '<p class="tm-hint"><b>Jde to připravit dřív:</b> ' + tl.hints.map(h => cz(h.r.name) + ', krok ' + h.step).join('; ') + ' (v\u00a0postupu je „přes noc“ nebo „den předem“).</p>' : '')
+      : '<p class="small tm-empty">Zatím žádné jídlo. Klepni na recept z\u00a0plánu nebo přidej jiný.</p>') +
+    '</section>';
 }
 
 /* =================== spíž =================== */
@@ -929,7 +996,10 @@ function planSheet(id) {
   });
 }
 function dayPicker(day) {
-  sheet(DAYS[day], '<div class="sh-search">' + ico('search') + '<input id="pick-q" placeholder="Hledat recept" aria-label="Hledat recept" autocomplete="off"></div><div id="pick-list"></div>');
+  recipePicker(DAYS[day], id => { S.plan[day] = id; save(); renderPlan(); });
+}
+function recipePicker(title, onPick) {
+  sheet(title, '<div class="sh-search">' + ico('search') + '<input id="pick-q" placeholder="Hledat recept" aria-label="Hledat recept" autocomplete="off"></div><div id="pick-list"></div>');
   const draw = q => {
     const nq = norm(q || '');
     $('#pick-list').innerHTML = R.filter(r => !nq || norm(r.name + ' ' + r.sub).indexOf(nq) >= 0)
@@ -940,7 +1010,7 @@ function dayPicker(day) {
   $('#pick-q').oninput = e => draw(e.target.value);
   $('#pick-list').onclick = e => {
     const b = e.target.closest('[data-pick]'); if (!b) return;
-    S.plan[day] = b.dataset.pick; save(); closeSheet(); renderPlan();
+    closeSheet(); onPick(b.dataset.pick);
   };
 }
 function cookIngsSheet() {
@@ -1076,6 +1146,16 @@ document.addEventListener('click', e => {
   const dclr = hit('[data-dayclr]'); if (dclr) { delete S.plan[dclr.dataset.dayclr]; save(); renderPlan(); return; }
   const day = hit('[data-day]'); if (day) { dayPicker(+day.dataset.day); return; }
   if (hit('#plan-tocart')) { planToCart(); return; }
+  const tmr = hit('[data-tmr]');
+  if (tmr) {
+    const id = tmr.dataset.tmr, ids = (S.timing.ids || []).filter(x => byId[x]);
+    const i = ids.indexOf(id); if (i >= 0) ids.splice(i, 1); else ids.push(id);
+    S.timing.ids = ids; save(); renderPlan(); return;
+  }
+  if (hit('#tm-add')) {
+    recipePicker('Do rozvrhu', id => { const ids = (S.timing.ids || []).filter(x => byId[x]); if (ids.indexOf(id) < 0) ids.push(id); S.timing.ids = ids; save(); renderPlan(); });
+    return;
+  }
   if (hit('#plan-clear')) { if (confirm('Vymazat celý plán?')) { S.plan = {}; save(); renderPlan(); } return; }
 
   /* spíž */
@@ -1168,6 +1248,9 @@ async function boot() {
     e.preventDefault();
     const i = $('#cart-new'); const v = i.value.trim(); if (!v) return;
     cartAdd([v], ''); setTimeout(() => { const n = $('#cart-new'); if (n) n.focus(); }, 30);
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'tm-at' && /^\d{1,2}:\d{2}$/.test(e.target.value)) { S.timing.at = e.target.value; save(); renderPlan(); }
   });
   /* poznámka: průběžně */
   document.addEventListener('input', e => {
