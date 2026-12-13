@@ -1,6 +1,6 @@
 /* Kuchařka – offline cache.
    Při KAŽDÉM nasazení zvednout verzi SHELL, jinak iPhone ukazuje starou verzi. */
-const SHELL = 'kucharka-shell-v6';
+const SHELL = 'kucharka-shell-v8';
 const IMGS = 'kucharka-img-v1';
 const FILES = ['./', 'index.html', 'system.css', 'app.css', 'app.js', 'data.json', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
@@ -12,6 +12,7 @@ async function precacheImages() {
   try {
     const d = await (await fetch('data.json', {cache: 'no-store'})).json();
     const urls = d.recipes.map(r => r.img).filter(Boolean)
+      .concat(d.recipes.map(r => r.img && r.img.replace(/^img\//, 'img/t/')).filter(Boolean))
       .concat((d.sections || []).map(s => s.hero).filter(Boolean), d.cover ? [d.cover] : []);
     const c = await caches.open(IMGS);
     await Promise.all(urls.map(async u => {

@@ -1,14 +1,14 @@
 {
- "name": "Kuchařka — Vietnam · Korea · Japonsko",
+ "name": "Kuchařka – Vietnam, Korea, Japonsko",
  "short_name": "Kuchařka",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#FAF7F2",
- "theme_color": "#FAF7F2",
+ "background_color": "#F6F4EF",
+ "theme_color": "#F6F4EF",
  "lang": "cs",
- "description": "53 receptů z Vietnamu, Koreje, Japonska a sushi — offline, s nákupním seznamem a režimem vaření.",
+ "description": "53 receptů z Vietnamu, Koreje, Japonska a sushi – offline, s nákupním seznamem a režimem vaření.",
  "icons": [
   {
    "src": "icon-192.png",

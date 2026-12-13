@@ -15,6 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="system.css">
 <link rel="stylesheet" href="app.css">
 <script>
@@ -114,6 +115,6 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
   var c=document.getElementById('feed');
   if(c&&!c.children.length){c.innerHTML='<p class="empty"><b>Recepty se nenačetly</b>Zavři aplikaci a&nbsp;otevři ji znovu. Když to nepomůže, otevři stránku v&nbsp;Safari.</p>';}
 },6000);</script>
-<script src="app.js"></script>
+<script src="app.js" defer></script>
 </body>
 </html>

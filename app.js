@@ -103,6 +103,8 @@ const IDB = {
 
 let DATA = null, R = [], byId = {}, PHOTOS = {};
 const photoOf = r => PHOTOS[r.id] || r.img || '';
+/* malý náhled (img/t/) pro řádky seznamu; vlastní fotka má přednost */
+const thumbOf = r => PHOTOS[r.id] || (r.img ? r.img.replace(/^img\//, 'img/t/') : '');
 
 /* =================== oznámení =================== */
 let toastT = null;
@@ -338,10 +340,11 @@ function metaHTML(r) {
   return '<p class="meta"><b>' + cz(r.time) + '</b><span>' + esc(r.diff) + '</span>' +
     (c && c.n ? '<span>uvařeno ' + c.n + '×</span>' : '') + '</p>';
 }
-const imgTag = (r, sizes) => '<img src="' + esc(photoOf(r)) + '" alt="" loading="lazy" decoding="async" width="' + (r.w || 1200) + '" height="' + (r.h || 800) + '" data-vt="' + r.id + '">';
-function leadHTML(r) {
+const imgTag = (r, small, first) => '<img src="' + esc(small ? thumbOf(r) : photoOf(r)) + '" alt="" ' + (first ? 'fetchpriority="high"' : 'loading="lazy"') +
+  ' decoding="async" width="' + (r.w || 1200) + '" height="' + (r.h || 800) + '" data-vt="' + r.id + '">';
+function leadHTML(r, first) {
   return '<article class="lead" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '">' +
-    '<div class="ph">' + imgTag(r) + '</div><div class="tx"><span class="no">' + esc(r.num) + '</span>' +
+    '<div class="ph">' + imgTag(r, false, first) + '</div><div class="tx"><span class="no">' + esc(r.num) + '</span>' +
     '<h3 class="disp">' + cz(r.name) + '</h3><p class="sub">' + cz(r.sub) + '</p>' + metaHTML(r) + '</div></a>' + favBtn(r, 'on-ph') + '</article>';
 }
 function duoHTML(r) {
@@ -351,15 +354,15 @@ function duoHTML(r) {
 }
 function rowHTML(r) {
   return '<article class="row" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '">' +
-    '<div class="ph">' + imgTag(r) + '</div><span class="tx"><h3 class="disp">' + cz(r.name) + '</h3>' +
+    '<div class="ph">' + imgTag(r, true) + '</div><span class="tx"><h3 class="disp">' + cz(r.name) + '</h3>' +
     '<span class="sub">' + cz(r.sub) + '</span><span class="meta"><b>' + cz(r.time) + '</b>' +
     (S.cooked[r.id] && S.cooked[r.id].n ? '<span>uvařeno ' + S.cooked[r.id].n + '×</span>' : '') + '</span></span></a>' +
     favBtn(r) + '</article>';
 }
-function blockHTML(l) {
+function blockHTML(l, first) {
   /* rytmus: jedna velká, dvojice, pak řádky */
   if (!l.length) return '';
-  let h = leadHTML(l[0]);
+  let h = leadHTML(l[0], first);
   if (l.length >= 3) h += '<div class="duo">' + duoHTML(l[1]) + duoHTML(l[2]) + '</div>' + l.slice(3).map(rowHTML).join('');
   else h += l.slice(1).map(rowHTML).join('');
   return h;
@@ -387,7 +390,7 @@ function renderHome() {
   const l = list();
   let h = '';
   if (!anyFilter() && !filters.sec) {
-    h = SEC_ORDER.map(k => { const s = l.filter(r => r.sec === k); return '<section class="sec" data-sec="' + k + '">' + openerHTML(k, s) + blockHTML(s) + '</section>'; }).join('');
+    h = SEC_ORDER.map((k, i) => { const s = l.filter(r => r.sec === k); return '<section class="sec" data-sec="' + k + '">' + openerHTML(k, s) + blockHTML(s, i === 0) + '</section>'; }).join('');
   } else if (!anyFilter()) {
     h = '<section class="sec" data-sec="' + filters.sec + '">' + openerHTML(filters.sec, l, true) + blockHTML(l) + '</section>';
   } else if (l.length) {
@@ -651,7 +654,7 @@ function renderPlan() {
     const r = byId[S.plan[i]];
     return '<li class="day"' + (r ? ' data-sec="' + r.sec + '"' : '') + '><button class="pick" data-day="' + i + '">' +
       '<span class="dn disp">' + d + '</span>' +
-      (r ? '<span class="dish"><span class="ph"><img src="' + esc(photoOf(r)) + '" alt="" loading="lazy"></span><span>' + cz(r.name) + '<small>' + cz(r.time) + '</small></span></span>'
+      (r ? '<span class="dish"><span class="ph"><img src="' + esc(thumbOf(r)) + '" alt="" loading="lazy"></span><span>' + cz(r.name) + '<small>' + cz(r.time) + '</small></span></span>'
          : '<span class="dish none">Přidat recept</span>') + '</button>' +
       (r ? '<button class="ib" data-dayclr="' + i + '" aria-label="Odebrat ' + esc(r.name) + ' z plánu">' + ico('close') + '</button>' : '') + '</li>';
   }).join('') + '</ul>' +
@@ -701,7 +704,7 @@ function renderSettings() {
   offlineStatus();
 }
 function imgUrls() {
-  return R.filter(r => r.img).map(r => r.img).concat((DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
+  return R.filter(r => r.img).map(r => r.img).concat(R.filter(r => r.img).map(r => r.img.replace(/^img\//, 'img/t/')),(DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
 }
 async function offlineStatus() {
   const el = $('#offline-v'); if (!el) return;
@@ -837,7 +840,7 @@ function dayPicker(day) {
   const draw = q => {
     const nq = norm(q || '');
     $('#pick-list').innerHTML = R.filter(r => !nq || norm(r.name + ' ' + r.sub).indexOf(nq) >= 0)
-      .map(r => '<button class="opt pickr" data-pick="' + r.id + '" data-sec="' + r.sec + '"><span class="ph"><img src="' + esc(photoOf(r)) + '" alt="" loading="lazy"></span>' +
+      .map(r => '<button class="opt pickr" data-pick="' + r.id + '" data-sec="' + r.sec + '"><span class="ph"><img src="' + esc(thumbOf(r)) + '" alt="" loading="lazy"></span>' +
         '<span class="t"><b class="disp">' + cz(r.name) + '</b><small>' + SEC[r.sec].name + ' · ' + cz(r.time) + '</small></span></button>').join('');
   };
   draw('');

@@ -130,7 +130,7 @@ svg.i.fill{fill:currentColor}
 /* přepínací štítek (filtry) */
 .tg{height:36px;padding:0 13px;border:1px solid var(--hair);border-radius:6px;font-size:var(--t-s);color:var(--soft);
   white-space:nowrap;position:relative;display:inline-flex;align-items:center;gap:6px;flex:none}
-.tg::after{content:"";position:absolute;inset:-4px -2px}
+.tg::after{content:"";position:absolute;inset:-6px -2px}
 .tg[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .tg.out{border-color:var(--ink);color:var(--ink)}
 .tg svg.i{width:17px;height:17px}
@@ -155,6 +155,8 @@ svg.i.fill{fill:currentColor}
   background:var(--c-wash);color:var(--c-ink);font-family:var(--f-text);font-weight:600;white-space:nowrap;vertical-align:baseline;
   font-size:.94em;line-height:1.25}
 .tmr svg.i{width:1.05em;height:1.05em}
+.tmr{position:relative}
+.tmr::after{content:"";position:absolute;inset:-9px -3px}
 
 /* lišta panelů dole */
 .tabbar{position:fixed;z-index:50;left:0;right:0;bottom:0;display:flex;background:var(--paper);border-top:1px solid var(--rule);
