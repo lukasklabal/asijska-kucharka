@@ -14,6 +14,12 @@ Zdroják obnoven 13. 12. 2026 z produkce: https://keen-beignet-e41f4a.netlify.ap
 `python3 -m http.server 8000` → http://localhost:8000
 
 ## Nasazení
-Na stejný Netlify web, ať zůstane appka na ploše iPhonu:
-`netlify link` (vybrat keen-beignet-e41f4a) a pak `netlify deploy --prod --dir .`
+GitHub Pages z větve `master` (kořen): https://lukasklabal.github.io/asijska-kucharka/
+Repo je veřejné: https://github.com/lukasklabal/asijska-kucharka
+Nasazení = commit do `master` a `git push`; Pages se přestaví samy během minuty.
 Před KAŽDÝM nasazením zvednout verzi cache v `sw.js` (`kucharka-shell-vN`), jinak iPhone ukazuje starou verzi.
+Všechny cesty musí zůstat relativní (web běží v podadresáři `/asijska-kucharka/`).
+Service worker smí mazat jen cache začínající `kucharka-` (origin github.io sdílí víc projektů).
+
+Původní produkce na Netlify (keen-beignet-e41f4a) má jiný origin, takže data z ní se nepřenesou samy:
+ve staré appce Záloha → soubor, v nové Obnovit ze zálohy (formát v1 nová verze umí).

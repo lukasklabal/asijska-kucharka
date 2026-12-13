@@ -1,6 +1,6 @@
 /* Kuchařka – offline cache.
    Při KAŽDÉM nasazení zvednout verzi SHELL, jinak iPhone ukazuje starou verzi. */
-const SHELL = 'kucharka-shell-v16';
+const SHELL = 'kucharka-shell-v17';
 const IMGS = 'kucharka-img-v1';
 const FILES = ['./', 'index.html', 'system.css', 'app.css', 'app.js', 'data.json', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
@@ -33,7 +33,8 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks =>
-    Promise.all(ks.filter(k => k !== SHELL && k !== IMGS).map(k => caches.delete(k)))
+    /* jen vlastní staré cache: na github.io sdílí origin víc projektů */
+    Promise.all(ks.filter(k => k.indexOf('kucharka-') === 0 && k !== SHELL && k !== IMGS).map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 
