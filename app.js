@@ -536,7 +536,10 @@ function journalHTML(r) {
 function detailHTML(r) {
   const t = r.time.split('+'), miss = missingFor(r);
   const ph = photoOf(r);
-  return '<div class="d-ph' + (ph ? '' : ' noph') + '">' + (ph ? '<img src="' + esc(ph) + '" alt="" id="d-img" decoding="async">' : '') +
+  return '<div class="d-nav" id="d-nav"><div class="in"><button class="ib" data-back aria-label="Zpět">' + ico('back') + '</button>' +
+      '<b class="disp">' + cz(r.name) + '</b></div><nav class="jump" aria-label="Části receptu">' +
+      '<button data-djump="d-s-ing">Suroviny</button><button data-djump="d-s-steps">Postup</button><button data-djump="d-s-jour">Deník</button></nav></div>' +
+    '<div class="d-ph' + (ph ? '' : ' noph') + '">' + (ph ? '<img src="' + esc(ph) + '" alt="" id="d-img" decoding="async">' : '') +
       '<div class="bar"><button class="ib solid" data-back aria-label="Zpět">' + ico('back') + '</button>' +
       '<button class="ib solid" data-photo="' + r.id + '" aria-label="Vlastní fotka">' + ico('camera') + '</button>' +
       favBtn(r, 'ib solid') + '</div></div>' +
@@ -547,20 +550,36 @@ function detailHTML(r) {
       '<div><dt class="sr">' + (baseServ(r) ? 'Porce' : 'Množství') + '</dt><dd><b>' + esc(r.serv) + '</b><span>' + (baseServ(r) ? plural(baseServ(r), 'porce', 'porce', 'porcí') : 'množství') + '</span></dd></div></dl>' +
     '<p class="lede d-desc">' + cz(r.desc) + '</p>' +
     (miss.length ? '<p class="miss"><b>Chybí ti doma:</b> ' + miss.map(m => { const t = m.split('—')[0].trim(); return cz(t.charAt(0).toLowerCase() + t.slice(1)); }).join(', ') + '</p>' : '') +
-    '<div class="sech"><h2 class="disp">Suroviny</h2><span id="d-serv">' + servHTML(r) + '</span></div>' +
+    '<div class="sech" id="d-s-ing"><h2 class="disp">Suroviny</h2><span id="d-serv">' + servHTML(r) + '</span></div>' +
     '<p class="d-note" id="d-note">' + servNote(r) + '</p>' +
     '<ul class="ings" id="d-ings">' + ingRows(r) + '</ul>' +
     glossRow(r) +
-    '<div class="sech"><h2 class="disp">Postup</h2><span class="small">' + r.steps.length + ' ' + plural(r.steps.length, 'krok', 'kroky', 'kroků') + '</span></div>' +
+    '<div class="sech" id="d-s-steps"><h2 class="disp">Postup</h2><span class="small">' + r.steps.length + ' ' + plural(r.steps.length, 'krok', 'kroky', 'kroků') + '</span></div>' +
     '<ol class="steps">' + r.steps.map((s, i) => '<li><span class="sn" aria-hidden="true">' + (i + 1) + '</span><p>' + stepHTML(s, i) + '</p></li>').join('') + '</ol>' +
     (r.tip ? '<aside class="tip"><p class="disp-i">' + cz(r.tip) + '</p></aside>' : '') +
-    '<div class="sech"><h2 class="disp">Deník</h2></div>' +
+    '<div class="sech" id="d-s-jour"><h2 class="disp">Deník</h2></div>' +
     '<div class="journal" id="d-journal">' + journalHTML(r) + '</div>' +
     '<label class="sr" for="note">Poznámka k receptu</label>' +
     '<textarea class="note" id="note" placeholder="Co příště jinak…" rows="3">' + esc((S.cooked[r.id] || {}).note || '') + '</textarea>' +
+    similarHTML(r) +
     '<div class="d-act"><button class="ib line" data-addcart="' + r.id + '" aria-label="Přidat suroviny na nákup">' + ico('bag') + '</button>' +
       '<button class="ib line" data-plan="' + r.id + '" aria-label="Zařadit do plánu">' + ico('cal') + '</button>' +
       '<button class="btn" data-cook="' + r.id + '">' + ico('play', 'fill') + cookLabel(r.id) + '</button></div>';
+}
+function similarHTML(r) {
+  const same = R.filter(x => x.sec === r.sec && x.id !== r.id);
+  if (!same.length) return '';
+  const i = R.indexOf(r), rest = same.filter(x => R.indexOf(x) > i).concat(same.filter(x => R.indexOf(x) < i));
+  return '<div class="d-more">' + railHTML('sim', {vn: 'Další z\u00a0Vietnamu', kr: 'Další z\u00a0Koreje', jp: 'Další z\u00a0Japonska', su: 'Další sushi', hw: 'Další z\u00a0Havaje'}[r.sec] || 'Podobné recepty', rest.slice(0, 8).map(rcHTML).join('')) + '</div>';
+}
+/* plovoucí lišta detailu: objeví se po odscrollování fotky, zvýrazní aktuální část */
+function detailScroll() {
+  const d = $('#detail'), nav = $('#d-nav'); if (!nav) return;
+  const ph = $('.d-ph', d), lim = ph ? ph.offsetHeight - 80 : 0;
+  nav.classList.toggle('on', d.scrollTop > lim);
+  let cur = '';
+  ['d-s-ing', 'd-s-steps', 'd-s-jour'].forEach(id => { const el = $('#' + id); if (el && el.getBoundingClientRect().top < 140) cur = id; });
+  $$('[data-djump]', nav).forEach(b => b.setAttribute('aria-current', b.dataset.djump === cur ? 'true' : 'false'));
 }
 const cookLabel = id => S.cookStep[id] ? 'Pokračovat krokem ' + (S.cookStep[id] + 1) : 'Začít vařit';
 function openDetail(id, srcImg) {
@@ -570,7 +589,7 @@ function openDetail(id, srcImg) {
     curDetail = id;
     d.dataset.sec = r.sec;
     d.innerHTML = detailHTML(r);
-    d.hidden = false; d.scrollTop = 0;
+    d.hidden = false; d.scrollTop = 0; detailScroll();
     const hi = $('#d-img'); if (hi && srcImg) hi.style.viewTransitionName = 'hero';
     syncOverlay();
   };
@@ -813,7 +832,8 @@ function renderCart() {
       '<button class="link" id="cart-clear">Vyprázdnit</button></div>' : '') +
     (open.length ? cartTree(open).map(sh => '<section class="shop" aria-labelledby="shop-' + sh.key + '"><h2 class="subh disp" id="shop-' + sh.key + '">' + sh.name + '<span>' + sh.n + '</span></h2>' +
         sh.depts.map(d => '<h3 class="dept">' + d.name + '</h3><ul class="clist">' + d.items.map(cartRow).join('') + '</ul>').join('') + '</section>').join('')
-      : '<p class="empty"><b>Nic k nákupu</b>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně.</p>') +
+      : '<div class="empty"><b>Nic k nákupu</b><p>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně nahoře.</p>' +
+        '<button class="btn ghost" data-goto="home">Vybrat recept</button></div>') +
     (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(cartRow).join('') + '</ul>' : '');
 }
 /* čistý text pro Zprávy, WhatsApp nebo Poznámky: obchod → oddělení → položky, bez receptů */
@@ -1335,6 +1355,9 @@ document.addEventListener('click', e => {
   const open = hit('[data-open]');
   if (open) { e.preventDefault(); openDetail(open.dataset.open, $('#settings').hidden ? $('img', open) : null); return; }
   if (hit('[data-back]')) { closeLayer('detail'); return; }
+  const dj = hit('[data-djump]');
+  if (dj) { const d = $('#detail'), el = $('#' + dj.dataset.djump); d.scrollTo({top: el.getBoundingClientRect().top + d.scrollTop - 112, behavior: reduced() ? 'auto' : 'smooth'}); return; }
+  const gt = hit('[data-goto]'); if (gt) { go(gt.dataset.goto); return; }
   if (hit('#toast-act')) { const a = toastAct; toastAct = null; $('#toast').classList.remove('on'); if (a) a.fn(); return; }
 
   /* detail */
@@ -1502,6 +1525,8 @@ async function boot() {
   S.timers.forEach(t => { if (!t.done && leftOf(t) === 0) t.done = true; });
   applyTheme(); renderAll(); runTick();
   if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(infoSheet, 700); }
+
+  $('#detail').addEventListener('scroll', detailScroll, {passive: true});
 
   /* hledání */
   $('#btn-search').onclick = openSearch;
