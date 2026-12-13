@@ -1643,6 +1643,15 @@ async function boot() {
     if (curCook && !$('#sheet').classList.contains('on') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) setStep(cookStep + (e.key === 'ArrowRight' ? 1 : -1));
   });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  /* stavový řádek: průhledný nad fotkou, lakový pruh nad obsahem */
+  const sb = $('#sb'); let sbRaf = 0;
+  const sbSync = () => { sbRaf = 0; const h = sb.offsetHeight; if (!h) return;
+    const el = document.elementFromPoint(innerWidth / 2, Math.max(1, h - 3));
+    sb.classList.toggle('photo', !!(el && el.closest('.hero,.phead.photo,.d-ph,.tour,.sheet .bg'))); };
+  const sbLater = () => { if (!sbRaf) sbRaf = requestAnimationFrame(sbSync); };
+  document.addEventListener('scroll', sbLater, {capture: true, passive: true});
+  ['click', 'popstate', 'resize', 'touchend'].forEach(t => addEventListener(t, () => { sbLater(); setTimeout(sbSync, 120); setTimeout(sbSync, 450); }, {passive: true}));
+  sbSync(); setTimeout(sbSync, 600);
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     /* nová verze převzala řízení: obnovit hned, jen když zrovna nevaříš ani nepíšeš */
     const hadCtrl = !!navigator.serviceWorker.controller;

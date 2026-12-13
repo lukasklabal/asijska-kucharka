@@ -159,22 +159,33 @@ svg.i.fill{fill:currentColor}
 .tmr{position:relative}
 .tmr::after{content:"";position:absolute;inset:-9px -3px}
 
-/* lišta panelů dole – plovoucí, aktivní panel má plnou ikonu v tmavé pilulce */
+/* stavový řádek: nad fotkou průhledný (fotka běží až pod hodiny), nad obsahem lakový pruh */
+.sb{position:fixed;z-index:400;top:0;left:0;right:0;height:var(--safe-t);pointer-events:none;
+  background:linear-gradient(180deg,#7E1813,#8F1E19);box-shadow:0 1px 0 rgb(211 174 105/.35),0 6px 16px rgb(60 8 4/.18);
+  transition:opacity .22s var(--ease)}
+.sb.photo{opacity:0}
+
+/* lišta panelů dole – plovoucí lakovaná, aktivní panel je vystouplá krémová pilulka */
 .tabbar{position:fixed;z-index:50;left:var(--s3);right:var(--s3);bottom:var(--tab-gap);max-width:520px;margin:0 auto;display:flex;
-  height:66px;padding:0 4px;background:var(--sheet);border:1px solid var(--hair);border-radius:24px;
-  box-shadow:0 12px 32px rgb(20 18 15/.14),0 2px 6px rgb(20 18 15/.06)}
-:root[data-theme="dark"] .tabbar{box-shadow:0 12px 32px rgb(0 0 0/.5)}
+  height:66px;padding:0 5px;border-radius:26px;color:rgb(246 236 217/.8);
+  background:radial-gradient(120% 160% at 18% 0%,#B23A30 0%,rgb(178 58 48/0) 58%),linear-gradient(180deg,#981F1A 0%,#7A1612 100%);
+  box-shadow:inset 0 1px 0 rgb(255 214 196/.34),inset 0 -3px 8px rgb(48 5 2/.42),0 14px 30px rgb(110 16 10/.3),0 3px 8px rgb(40 6 4/.22)}
+.tabbar::before{content:"";position:absolute;inset:3px;border:1px solid rgb(211 174 105/.3);border-radius:23px;pointer-events:none}
+:root[data-theme="dark"] .tabbar{box-shadow:inset 0 1px 0 rgb(255 214 196/.26),inset 0 -3px 8px rgb(30 3 1/.5),0 14px 32px rgb(0 0 0/.6),0 3px 8px rgb(0 0 0/.4)}
 .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  font-size:11.5px;font-weight:600;color:var(--mute);position:relative}
-.tabbar .pill{position:relative;width:58px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .25s var(--ease),color .25s}
+  font-size:11.5px;font-weight:600;color:inherit;position:relative;z-index:1}
+.tabbar .pill{position:relative;width:58px;height:32px;border-radius:16px;display:grid;place-items:center;
+  transition:background .25s var(--ease),color .25s,box-shadow .25s,transform .15s var(--ease)}
 .tabbar svg.t{width:24px;height:24px;stroke-width:2}
-.tabbar button:active .pill{transform:scale(.94)}
-.tabbar button[aria-current="page"]{color:var(--ink)}
+.tabbar button:active .pill{transform:scale(.93)}
+.tabbar button[aria-current="page"]{color:#FFF6E6}
 .tabbar button[aria-current="page"] .lb{font-weight:700}
-.tabbar button[aria-current="page"] .pill{background:var(--ink);color:var(--paper);--tf:currentColor;--ti:var(--ink)}
-.tabbar .badge{position:absolute;top:-8px;left:calc(50% + 10px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;border:2px solid var(--sheet);
-  background:var(--kr-ink);color:var(--on-accent);font-size:11px;font-weight:700;display:grid;place-items:center;box-sizing:content-box}
-:root[data-theme="dark"] .tabbar .badge{color:#12110F}
+.tabbar button[aria-current="page"] .pill{color:#8A1D19;--tf:currentColor;--ti:#F4E7CF;
+  background:linear-gradient(180deg,#FFF9EF 0%,#EBDCC1 100%);
+  box-shadow:0 3px 8px rgb(40 4 2/.42),0 1px 2px rgb(40 4 2/.3),inset 0 1px 0 #fff,inset 0 -1.5px 0 rgb(140 96 52/.28)}
+.tabbar button:focus-visible{outline:2px solid #FFF6E6;outline-offset:-3px;border-radius:20px}
+.tabbar .badge{position:absolute;top:-8px;left:calc(50% + 10px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;border:2px solid #8E1C18;
+  background:linear-gradient(180deg,#F0D28F,#D3AE69);color:#3A0D09;font-size:11px;font-weight:700;display:grid;place-items:center;box-sizing:content-box}
 
 /* přepínač světlý/tmavý: ukazuje, kam se přepne */
 .th-sun{display:none}

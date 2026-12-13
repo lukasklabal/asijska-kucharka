@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#F6F4EF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kuchařka">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -124,6 +124,7 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
 <div class="sheet" id="sheet"><div class="bg" data-close></div><div class="box" id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-h"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span></span></div>
 
+<div class="sb" id="sb" aria-hidden="true"></div>
 <nav class="tabbar" id="tabbar" aria-label="Hlavní navigace">
   <button data-go="home" aria-current="page"><span class="pill"><svg class="i t"><use href="#t-home"/></svg></span><span class="lb">Recepty</span></button>
   <button data-go="cart"><span class="pill"><svg class="i t"><use href="#t-bag"/></svg><span class="badge" id="cart-badge" hidden></span></span><span class="lb">Nákup</span></button>
