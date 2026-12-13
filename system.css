@@ -1,0 +1,206 @@
+/* =====================================================================
+   Kuchařka – design systém „Magazín“
+   Noční trh a ranní kuchyně: světlý režim = ranní kuchyně (rýžový papír),
+   tmavý = noční trh (dřevěné uhlí). Fotky jsou hrdina, text krátký.
+   ===================================================================== */
+
+/* ---------- 1. Písma (lokálně, OFL) ---------- */
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* vietnamská písmena (ở, ả, ộ…) Fraunces v této sadě nemá – dočasně je kreslí Literata */
+@font-face{font-family:Fraunces;src:url(fonts/literata-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+1EA0-1EF1}
+@font-face{font-family:Geist;src:url(fonts/geist-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+FEFF}
+@font-face{font-family:Geist;src:url(fonts/geist-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0100-02AF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Geist;src:url(fonts/geist-vietnamese.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+
+/* ---------- 2. Tokeny ---------- */
+:root{
+  color-scheme:light;
+  /* plochy a inkoust – ranní kuchyně */
+  --paper:#F6F4EF; --sheet:#FFFFFF; --sunk:#ECE9E1;
+  --ink:#1B1A17; --soft:#4A463F; --mute:#6A655C; --hair:#DCD7CC; --rule:var(--ink);
+  --on-accent:#FFFFFF; --scrim:rgb(20 18 15/.5);
+  /* písmo */
+  --f-display:Fraunces,Georgia,serif;
+  --f-text:Geist,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  /* typografická škála (1,333) */
+  --t-xs:13px; --t-s:15px; --t-m:17px; --t-l:21px; --t-xl:28px; --t-2xl:38px; --t-3xl:52px; --t-4xl:64px;
+  /* rytmus: základ 4 px */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px; --s12:48px;
+  --m:20px;                 /* okraj stránky */
+  --hit:44px;               /* nejmenší dotykový cíl */
+  --r-s:4px; --r-m:12px; --r-pill:999px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --tab-h:calc(60px + var(--safe-b));
+  --ease:cubic-bezier(.32,.72,0,1);
+  --dock-h:0px;             /* výška lišty časovačů, nastavuje JS */
+
+  /* akcenty zemí odvozené z jídla */
+  --vn-ink:#2E6B34; --vn-wash:#E5EEDD;  /* koriandr, limetka */
+  --kr-ink:#A3271C; --kr-wash:#F6E1DA;  /* gochujang */
+  --jp-ink:#82500F; --jp-wash:#F2E6D2;  /* miso, sójová omáčka */
+  --su-ink:#9E3556; --su-wash:#F7E3E9;  /* nakládaný zázvor gari */
+  --hw-ink:#755C00; --hw-wash:#F4ECCB;  /* ananas */
+  --vn-tex:repeating-linear-gradient(45deg,rgb(46 107 52/.08) 0 1px,transparent 1px 7px),repeating-linear-gradient(-45deg,rgb(46 107 52/.08) 0 1px,transparent 1px 7px);
+  --kr-tex:radial-gradient(ellipse 1.3px 2.4px at 30% 40%,rgb(163 39 28/.18) 99%,transparent),radial-gradient(ellipse 1.3px 2.4px at 75% 80%,rgb(163 39 28/.13) 99%,transparent);
+  --jp-tex:repeating-radial-gradient(circle at 100% 0,rgb(130 80 15/.09) 0 1px,transparent 1px 9px);
+  --su-tex:repeating-linear-gradient(90deg,rgb(158 53 86/.09) 0 1px,transparent 1px 6px);
+  --hw-tex:radial-gradient(circle,rgb(117 92 0/.14) 1px,transparent 1.5px);
+  --c-ink:var(--ink); --c-wash:var(--sunk); --c-tex:none; --c-tex-s:auto;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  /* noční trh */
+  --paper:#12110F; --sheet:#1B1916; --sunk:#221F1B;
+  --ink:#F2EDE4; --soft:#CBC3B6; --mute:#A39B8E; --hair:#2E2A24;
+  --on-accent:#12110F; --scrim:rgb(0 0 0/.6);
+  --vn-ink:#93CF7F; --vn-wash:#18241A;
+  --kr-ink:#F28A72; --kr-wash:#2A1613;
+  --jp-ink:#E3AE62; --jp-wash:#261D12;
+  --su-ink:#F09AB4; --su-wash:#2A161D;
+  --hw-ink:#E9C95A; --hw-wash:#25200E;
+  --vn-tex:repeating-linear-gradient(45deg,rgb(147 207 127/.07) 0 1px,transparent 1px 7px),repeating-linear-gradient(-45deg,rgb(147 207 127/.07) 0 1px,transparent 1px 7px);
+  --kr-tex:radial-gradient(ellipse 1.3px 2.4px at 30% 40%,rgb(242 138 114/.18) 99%,transparent),radial-gradient(ellipse 1.3px 2.4px at 75% 80%,rgb(242 138 114/.13) 99%,transparent);
+  --jp-tex:repeating-radial-gradient(circle at 100% 0,rgb(227 174 98/.09) 0 1px,transparent 1px 9px);
+  --su-tex:repeating-linear-gradient(90deg,rgb(240 154 180/.08) 0 1px,transparent 1px 6px);
+  --hw-tex:radial-gradient(circle,rgb(233 201 90/.15) 1px,transparent 1.5px);
+}
+[data-sec="vn"]{--c-ink:var(--vn-ink);--c-wash:var(--vn-wash);--c-tex:var(--vn-tex);--c-tex-s:auto}
+[data-sec="kr"]{--c-ink:var(--kr-ink);--c-wash:var(--kr-wash);--c-tex:var(--kr-tex);--c-tex-s:9px 9px}
+[data-sec="jp"]{--c-ink:var(--jp-ink);--c-wash:var(--jp-wash);--c-tex:var(--jp-tex);--c-tex-s:auto}
+[data-sec="su"]{--c-ink:var(--su-ink);--c-wash:var(--su-wash);--c-tex:var(--su-tex);--c-tex-s:auto}
+[data-sec="hw"]{--c-ink:var(--hw-ink);--c-wash:var(--hw-wash);--c-tex:var(--hw-tex);--c-tex-s:8px 8px}
+
+/* ---------- 3. Základ ---------- */
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-text);font-size:var(--t-m);line-height:1.5;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;hyphens:manual}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.fill{fill:currentColor}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus{outline:none}
+:focus-visible{outline:2.5px solid var(--c-ink,var(--ink));outline-offset:2px;border-radius:var(--r-s)}
+[hidden]{display:none!important}
+
+/* ---------- 4. Typografie ---------- */
+.disp{font-family:var(--f-display);font-weight:600;letter-spacing:-.025em;line-height:.95;
+  font-variation-settings:"opsz" 144,"SOFT" 30,"WONK" 0;font-variant-numeric:lining-nums}
+.disp-i{font-family:var(--f-display);font-style:italic;font-weight:400;letter-spacing:-.005em}
+.lede{font-family:var(--f-display);font-size:var(--t-l);line-height:1.38;font-weight:400;letter-spacing:-.01em;
+  font-variation-settings:"opsz" 24}
+.small{font-size:var(--t-xs);color:var(--mute)}
+.kick{font-family:var(--f-display);font-style:italic;font-size:var(--t-m);font-weight:400;color:var(--c-ink)}
+.q{font-weight:600}
+.tex{background-image:var(--c-tex);background-size:var(--c-tex-s)}
+
+/* ---------- 5. Komponenty ---------- */
+/* ikonové tlačítko */
+.ib{width:var(--hit);height:var(--hit);display:grid;place-items:center;border-radius:50%;color:var(--ink);flex:none;position:relative}
+.ib.line{border:1px solid var(--hair)}
+.ib.solid{background:var(--paper)}
+.ib:active{background:var(--sunk)}
+.ib .badge{position:absolute;top:4px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+  background:var(--kr-ink);color:var(--on-accent);font-size:11px;font-weight:700;display:grid;place-items:center}
+
+/* tlačítka */
+.btn{min-height:56px;padding:0 var(--s6);border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;
+  gap:var(--s2);font-weight:600;font-size:var(--t-m);background:var(--c-ink);color:var(--on-accent)}
+.btn.ink{background:var(--ink);color:var(--paper)}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--ink)}
+.btn.wide{width:100%}
+.btn:active{opacity:.86}
+.btn svg.i{width:18px;height:18px}
+.btn .fill{fill:currentColor;stroke:none}
+.link{min-height:var(--hit);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:var(--t-s);color:var(--c-ink)}
+
+/* přepínací štítek (filtry) */
+.tg{height:36px;padding:0 13px;border:1px solid var(--hair);border-radius:6px;font-size:var(--t-s);color:var(--soft);
+  white-space:nowrap;position:relative;display:inline-flex;align-items:center;gap:6px;flex:none}
+.tg::after{content:"";position:absolute;inset:-4px -2px}
+.tg[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tg.out{border-color:var(--ink);color:var(--ink)}
+.tg svg.i{width:17px;height:17px}
+
+/* krokovač porcí */
+.stepper{display:flex;align-items:center;border:1px solid var(--hair);border-radius:var(--r-pill);height:48px}
+.stepper button{width:48px;height:46px;display:grid;place-items:center;border-radius:var(--r-pill)}
+.stepper button:disabled{opacity:.3}
+.stepper output{min-width:32px;text-align:center;font-size:19px;font-weight:600}
+
+/* zaškrtávací řádek (suroviny, nákup, spíž) */
+.chk{width:26px;height:26px;border-radius:50%;border:1.6px solid var(--hair);flex:none;display:grid;place-items:center;color:transparent}
+.chk svg.i{width:15px;height:15px;stroke-width:2.4}
+[aria-pressed="true"] > .chk,[aria-checked="true"] > .chk{background:var(--c-ink);border-color:var(--c-ink);color:var(--on-accent)}
+
+/* sekční titulek */
+.sech{display:flex;align-items:center;gap:var(--s3);padding:var(--s8) var(--m) var(--s3)}
+.sech h2{font-size:var(--t-2xl);margin-right:auto}
+
+/* časovač v textu postupu */
+.tmr{display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 7px;margin:-3px 0;border-radius:var(--r-pill);
+  background:var(--c-wash);color:var(--c-ink);font-family:var(--f-text);font-weight:600;white-space:nowrap;vertical-align:baseline;
+  font-size:.94em;line-height:1.25}
+.tmr svg.i{width:1.05em;height:1.05em}
+
+/* lišta panelů dole */
+.tabbar{position:fixed;z-index:50;left:0;right:0;bottom:0;display:flex;background:var(--paper);border-top:1px solid var(--rule);
+  padding-bottom:var(--safe-b)}
+.tabbar button{flex:1;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11.5px;font-weight:600;color:var(--mute);position:relative}
+.tabbar button[aria-current="page"]{color:var(--ink)}
+.tabbar button[aria-current="page"]::before{content:"";position:absolute;top:-1px;left:calc(50% - 14px);width:28px;height:3px;background:var(--ink)}
+.tabbar .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+  background:var(--kr-ink);color:var(--on-accent);font-size:11px;font-weight:700;display:grid;place-items:center}
+
+/* spodní list (sheet) */
+.sheet{position:fixed;inset:0;z-index:200;display:none}
+.sheet.on{display:block}
+.sheet .bg{position:absolute;inset:0;background:var(--scrim);animation:fade .2s ease}
+.sheet .box{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;background:var(--paper);
+  border-radius:20px 20px 0 0;padding:var(--s2) 0 calc(var(--s4) + var(--safe-b));animation:up .32s var(--ease);overscroll-behavior:contain}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--hair);margin:var(--s1) auto var(--s3)}
+.sheet h2{font-size:var(--t-xl);padding:0 var(--m) var(--s3)}
+.sheet .foot{padding:var(--s4) var(--m) 0;display:flex;gap:var(--s2)}
+.opt{width:100%;min-height:56px;display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--m);border-top:1px solid var(--hair);text-align:left}
+.opt .t{flex:1}
+.opt .t small{display:block;font-size:var(--t-xs);color:var(--mute)}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+
+/* oznámení */
+.toast{position:fixed;z-index:300;left:var(--m);right:var(--m);bottom:calc(var(--tab-h) + var(--dock-h) + var(--s3));
+  display:flex;justify-content:center;pointer-events:none}
+.toast span{background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:600;
+  opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;max-width:100%;text-align:center}
+.toast.on span{opacity:1;transform:none}
+body.overlay .toast{bottom:calc(96px + var(--safe-b) + var(--dock-h))}
+
+/* lišta běžících časovačů */
+.dock{position:fixed;z-index:150;left:var(--s3);right:var(--s3);bottom:calc(var(--tab-h) + var(--s2));display:flex;flex-direction:column;gap:6px}
+body.overlay .dock{bottom:calc(84px + var(--safe-b))}
+.timer{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:0 4px 0 var(--s4);border-radius:var(--r-m);
+  background:var(--ink);color:var(--paper)}
+.timer .v{font-size:22px;font-weight:600;letter-spacing:-.01em;min-width:78px}
+.timer .l{flex:1;font-size:var(--t-xs);line-height:1.25;opacity:.8;overflow:hidden}
+.timer .l b{display:block;font-weight:600;opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer .ib{color:inherit}
+.timer.done{background:var(--kr-ink);color:var(--on-accent)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
