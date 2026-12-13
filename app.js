@@ -652,6 +652,7 @@ function cartAdd(items, src) {
 }
 /* --- obchod a oddělení (jen roztřídění, žádná nová fakta) --- */
 const DEPTS = [
+  ['vyb', 'Vybavení', /podlozk|spejl|folie|makisu|panev|misa a vejir/],
   ['maso', 'Maso a ryby', /hovez|veprov|kurec|kure\b|kuret|bucek|bucku|krkovic|kotlet|slanin|sunk|losos|tunak|krevet|sumec|pangas|tresk|morsk\w* plod|krab|kachn|maso|kosti|kridel|stehn|parek|surimi|jikry|kaviar/],
   ['chlaz', 'Chlazené a vejce', /vejce|vajec|zloutek|mlek|masl[ao]\b|smetan|syr\b|mozzarel|jogurt|tofu|kimchi|gnocchi/],
   ['omacky', 'Omáčky, ocet a koření', /ocet|octa|omack|olej|\bsol[i]?\b|\bsul\b|pepr|cukr|\bmed[u]?\b|koreni|badyan|skoric|hrebic|sezam|vino|vina\b|kecup|majonez|sriracha|horcic|dashi|miso|gochujang|garam|kari|sladk\w* papri|wasabi|zazvor nakl|nakladan\w* zazvor|chilli vlock|arasidov\w* masl/],
