@@ -1,52 +1,74 @@
-/* Kuchařka — Vietnam · Korea · Japonsko
-   Offline PWA nad původní HTML kuchařkou. Vanilla JS, bez závislostí. */
+/* Kuchařka – Vietnam, Korea, Japonsko
+   Offline PWA, čisté JS bez závislostí. Design „Magazín“. */
 (function () {
 'use strict';
 
-/* ---------------- helpers ---------------- */
+/* =================== pomocníci =================== */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const ico = (n, cls) => '<svg class="i' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+const plural = (n, one, few, many) => n === 1 ? one : (n >= 2 && n <= 4 ? few : many);
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const DAYS = ['Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota','Neděle'];
-const DAYS_S = ['PO','ÚT','ST','ČT','PÁ','SO','NE'];
-
 const SEC = {
-  vn:{name:'Vietnam', short:'VIETNAM'},
-  kr:{name:'Korea', short:'KOREA'},
-  jp:{name:'Japonsko', short:'JAPONSKO'},
-  su:{name:'Sushi', short:'SUSHI'},
-  hw:{name:'Havaj', short:'BONUS · HAVAJ'}
+  vn: {name:'Vietnam'}, kr: {name:'Korea'}, jp: {name:'Japonsko'}, su: {name:'Sushi'}, hw: {name:'Havaj'}
 };
+const SEC_ORDER = ['vn','kr','jp','su','hw'];
 
-const ICO = {
-  cam: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg>'
-};
-let DATA = null, R = [], byId = {}, PHOTOS = {};
-let filters = {sec:null, quick:false, easy:false, fav:false, pantry:false, q:''};
-let curDetail = null, curCook = null, cookStep = 0, wakeLock = null;
+/* Česká typografie při vykreslení. data.json zůstává beze změny.
+   Vrací HTML (vstup se escapuje). */
+function cz(t) {
+  let s = esc(t)
+    .replace(/„([^„]*?)&quot;/g, '„$1“')
+    .replace(/ [—-] /g, ' – ')
+    .replace(/(\d) (g|kg|ml|l|dl|cm|mm|min|minut|minuty|hod|hodin|hodiny|°C|%|ks)(?=[\s,.;:)]|$)/g, '$1 $2');
+  const prep = /(^|[\s(„])([ksvzouaiKSVZOUAI]) /g;
+  s = s.replace(prep, '$1$2 ').replace(prep, '$1$2 ');
+  return s;
+}
 
-/* ---------------- state ---------------- */
+/* =================== stav =================== */
 const KEY = 'kucharka.v1';
-const DEF = {fav:{}, cooked:{}, cart:[], plan:{}, pantry:{}, serv:{}, ingdone:{}, prefs:{theme:'auto', wake:true}};
+const DEF = {fav:{}, cooked:{}, cart:[], plan:{}, pantry:{}, serv:{}, ingdone:{}, cookStep:{}, timers:[],
+  prefs:{theme:'auto', wake:true}};
+const clone = o => JSON.parse(JSON.stringify(o));
 let S = load();
 
+/* Načte a zkontroluje data z předchozích verzí. Nic nemaže, jen doplní chybějící. */
+function migrate(raw) {
+  const s = Object.assign(clone(DEF), raw || {});
+  s.prefs = Object.assign({}, DEF.prefs, (raw && raw.prefs) || {});
+  ['fav','cooked','plan','pantry','serv','ingdone','cookStep'].forEach(k => {
+    if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
+  });
+  if (!Array.isArray(s.cart)) s.cart = [];
+  s.cart = s.cart.filter(c => c && typeof c.t === 'string')
+    .map(c => ({t: c.t, src: Array.isArray(c.src) ? c.src : (c.src ? [String(c.src)] : []), done: !!c.done}));
+  if (!Array.isArray(s.timers)) s.timers = [];
+  s.timers = s.timers.filter(t => t && isFinite(t.end) && isFinite(t.total));
+  s.v = 2;
+  return s;
+}
 function load() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return Object.assign(JSON.parse(JSON.stringify(DEF)), raw, {prefs: Object.assign({}, DEF.prefs, raw.prefs || {})});
-  } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
+  try { return migrate(JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  catch (e) { return migrate({}); }
 }
 let saveT = null;
 function save() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) { toast('Úložiště telefonu je plné'); }
-  }, 120);
+  saveT = setTimeout(saveNow, 120);
 }
+function saveNow() {
+  clearTimeout(saveT);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Úložiště telefonu je plné'); }
+}
+window.addEventListener('pagehide', saveNow);
 
-/* ---------------- photos (IndexedDB) ---------------- */
+/* =================== vlastní fotky (IndexedDB) =================== */
 const IDB = {
   db: null,
   open() {
@@ -54,8 +76,7 @@ const IDB = {
       if (this.db) return res(this.db);
       if (this.dead || !window.indexedDB) return res(null);
       let rq;
-      try { rq = indexedDB.open('kucharka-fotky', 1); }
-      catch (e) { this.dead = true; return res(null); }
+      try { rq = indexedDB.open('kucharka-fotky', 1); } catch (e) { this.dead = true; return res(null); }
       if (!rq) { this.dead = true; return res(null); }
       rq.onupgradeneeded = () => { try { rq.result.createObjectStore('p'); } catch (e) {} };
       rq.onsuccess = () => { this.db = rq.result; res(this.db); };
@@ -65,43 +86,35 @@ const IDB = {
     });
   },
   async all() {
-    let db = null;
-    try { db = await this.open(); } catch (e) { return {}; }
+    const db = await this.open().catch(() => null);
     if (!db) return {};
     return new Promise(res => {
       const out = {};
       try {
-        const tx = db.transaction('p').objectStore('p').openCursor();
-        tx.onsuccess = e => { const c = e.target.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); };
-        tx.onerror = () => res(out);
+        const rq = db.transaction('p').objectStore('p').openCursor();
+        rq.onsuccess = e => { const c = e.target.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); };
+        rq.onerror = () => res(out);
       } catch (e) { res(out); }
     });
   },
-  async put(k, v) {
-    try { const db = await this.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').put(v, k); }
-    catch (e) {}
-  },
-  async del(k) {
-    try { const db = await this.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').delete(k); }
-    catch (e) {}
-  }
+  async put(k, v) { try { const db = await this.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').put(v, k); } catch (e) {} },
+  async del(k) { try { const db = await this.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').delete(k); } catch (e) {} }
 };
 
-/* obrázky: v „jednosouborové" verzi jsou vložené jako data URI */
-const imgSrc = p => (window.__IMG__ && window.__IMG__[p]) || p;
-const photoOf = r => PHOTOS[r.id] || (r.img ? imgSrc(r.img) : '');
+let DATA = null, R = [], byId = {}, PHOTOS = {};
+const photoOf = r => PHOTOS[r.id] || r.img || '';
 
-/* ---------------- toast ---------------- */
+/* =================== oznámení =================== */
 let toastT = null;
 function toast(msg) {
-  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200);
+  const el = $('#toast'), sp = $('span', el);
+  sp.textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400);
 }
 
-/* ---------------- množství & škálování ---------------- */
+/* =================== množství a přepočet =================== */
 const FRAC = {'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125};
 const SKIP = /^\s*(mm|cm3|min\b|min\.|minut|hod|°|%|st\b|dní|dnů|x\b|×)/i;
-
 function fmtNum(n) {
   if (n >= 100) return String(Math.round(n / 5) * 5);
   if (n >= 20) return String(Math.round(n));
@@ -118,91 +131,131 @@ function parseNum(t) {
   if (/^\d+\s*\/\s*\d+$/.test(t)) { const p = t.split('/'); return +p[0] / +p[1]; }
   return parseFloat(t.replace(',', '.'));
 }
-/* vrací HTML — vstup se escapuje uvnitř */
-function scaleIng(text, ratio) {
-  const src = esc(text);
-  if (!ratio || Math.abs(ratio - 1) < .001) return src;
-  const re = /\([^)]*\)|(\d+\s*\/\s*\d+|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?)(\s*[–—-]\s*(\d+(?:[.,]\d+)?))?/g;
-  return src.replace(re, (m, a, rng, b, off, whole) => {
+const NUM_RE = /\([^)]*\)|(\d+\s*\/\s*\d+|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?)(\s*[–—-]\s*(\d+(?:[.,]\d+)?))?/g;
+/* HTML s přepočtenými množstvími; vstup se escapuje */
+function ingHTML(text, ratio) {
+  const src = cz(text);
+  const r = ratio || 1;
+  return src.replace(NUM_RE, (m, a, rng, b, off, whole) => {
     if (m.charAt(0) === '(') return m;
-    const after = whole.slice(off + m.length);
-    if (SKIP.test(after)) return m;
+    if (SKIP.test(whole.slice(off + m.length))) return m;
     const v1 = parseNum(a);
     if (!isFinite(v1)) return m;
-    let out = fmtNum(v1 * ratio);
-    if (b != null) out += '–' + fmtNum(parseNum(b) * ratio);
-    return '<span class="q">' + out + '</span>';
+    if (Math.abs(r - 1) < .001 && !/\//.test(a)) return m;
+    let out = fmtNum(v1 * r);
+    if (b != null) out += '–' + fmtNum(parseNum(b) * r);
+    return out;
   });
 }
-const stripTags = h => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-const scaleText = (t, ratio) => stripTags(scaleIng(t, ratio));
-const baseServ = r => { const n = parseInt(r.serv, 10); return isFinite(n) && n > 0 ? n : 0; };
-const servOf = r => S.serv[r.id] || baseServ(r);
+const stripTags = h => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/ /g, ' ');
+const scaleText = (t, ratio) => stripTags(ingHTML(t, ratio));
+/* základní počet porcí – jen když je v datech celé číslo (ne „250 ml“) */
+const baseServ = r => /^\d+$/.test(String(r.serv).trim()) ? parseInt(r.serv, 10) : 0;
+const servOf = r => { const b = baseServ(r); if (!b) return 0; const v = +S.serv[r.id]; return v >= 1 && v <= 50 ? v : b; };
 const ratioOf = r => { const b = baseServ(r); return b ? servOf(r) / b : 1; };
+const isHead = t => /^[A-ZÁ-Ž][^:]{2,28}:$/.test(t.trim());
 
-/* ---------------- časovače v postupu ---------------- */
-const T_RE = /(\d+(?:[.,]\d+)?)(\s*[–—-]\s*(\d+(?:[.,]\d+)?))?\s*(hodiny|hodin|hodinu|hod\.?|minuty|minut|min\.?|sekund|vteřin)/gi;
+/* množství na začátku suroviny do vlastního sloupce */
+const UNIT = '(?:kg|g|ml|dl|l|cm|mm|lžíce|lžic|lžička|lžičky|lžiček|stroužky|stroužek|stroužků|plátky|plátků|plátek|hrnek|hrnky|hrnků|ks|kusy|listy|list|svazek|svazky|hrst|hrsti|špetka|vejce)';
+const QRE = new RegExp('^((?:\\d+(?:[.,]\\d+)?|\\d+\\s*\\/\\s*\\d+|[½¼¾⅓⅔⅛])(?:\\s*[–-]\\s*\\d+(?:[.,]\\d+)?)?(?:\\s+' + UNIT + '(?=\\s))?)\\s+(.+)$');
+function splitIng(t) {
+  const m = QRE.exec(t.trim());
+  return m ? {q: m[1], name: m[2]} : {q: '', name: t.trim()};
+}
+
+/* =================== časy =================== */
+function minutesOf(r) {
+  const m = /(\d+)\s*(min|hod)/i.exec(r.time); if (!m) return 999;
+  return +m[1] * (/hod/i.test(m[2]) ? 60 : 1);
+}
+const quick = r => minutesOf(r) <= 30 && !/\+/.test(r.time);
+function durWord(m) {
+  if (m >= 60 && m % 60 === 0) { const h = m / 60; return h + ' ' + (h === 1 ? 'hodiny' : 'hodin'); }
+  return m + ' minut';
+}
 function stepHTML(text, i) {
-  return esc(text).replace(T_RE, (m, a, rr, b, unit) => {
-    const v = parseNum(b || a);
-    if (!isFinite(v)) return m;
-    const u = unit.toLowerCase();
-    const mult = u.indexOf('hod') === 0 ? 3600 : (u.indexOf('sek') === 0 || u.indexOf('vte') === 0) ? 1 : 60;
-    const secs = Math.round(v * mult);
-    if (secs < 30 || secs > 6 * 3600) return m;
-    return '<button class="timer-inline" data-timer="' + secs + '" data-step="' + (i + 1) + '">⏱ ' + m + '</button>';
-  });
+  return cz(text).replace(/(\d+(?:[.,]\d+)?)((?:\s| )*[–—-](?:\s| )*(\d+(?:[.,]\d+)?))?(?:\s| )*(hodiny|hodin|hodinu|hod\.?|minuty|minut|min\.?|sekund|vteřin)/gi,
+    (m, a, rr, b, unit) => {
+      const v = parseNum(b || a);
+      if (!isFinite(v)) return m;
+      const u = unit.toLowerCase();
+      const mult = u.indexOf('hod') === 0 ? 3600 : (u.indexOf('sek') === 0 || u.indexOf('vte') === 0) ? 1 : 60;
+      const secs = Math.round(v * mult);
+      if (secs < 30 || secs > 6 * 3600) return m;
+      return '<button class="tmr" data-timer="' + secs + '" data-step="' + (i + 1) + '" aria-label="Spustit časovač ' + esc(stripTags(m)) + '">' +
+        ico('timer') + m.replace(/ /g, ' ') + '</button>';
+    });
 }
 
-/* ---------------- časovače ---------------- */
-let timers = [], tick = null, actx = null;
-function addTimer(secs, label) {
-  timers.push({id: Date.now() + Math.random(), left: secs, total: secs, label: label, done: false});
-  renderTimers();
-  if (!tick) tick = setInterval(() => {
-    let ch = false;
-    timers.forEach(t => {
-      if (t.done) return;
-      t.left--; ch = true;
-      if (t.left <= 0) { t.left = 0; t.done = true; ring(); }
-    });
-    if (ch) renderTimers();
-  }, 1000);
-  toast('Časovač spuštěn: ' + mmss(secs));
+/* =================== časovače (podle času konce, přežijí zhasnutí i zavření) =================== */
+let tick = null, actx = null;
+function unlockAudio() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) {}
 }
-const mmss = s => (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0');
-function renderTimers() {
-  const box = $('#timers');
-  box.innerHTML = timers.map(t =>
-    '<div class="timer' + (t.done ? ' done' : '') + '"><span class="t">' + (t.done ? '00:00' : mmss(t.left)) +
-    '</span><span class="lb">' + esc(t.done ? 'Hotovo — ' + t.label : t.label) + '</span>' +
-    '<button data-tstop="' + t.id + '" aria-label="Zrušit časovač">✕</button></div>').join('');
-  if (!timers.length && tick) { clearInterval(tick); tick = null; }
+document.addEventListener('pointerdown', unlockAudio, {passive: true});
+const leftOf = t => Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+const clock = s => (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0');
+function addTimer(secs, label, rid, step) {
+  unlockAudio();
+  S.timers.push({id: Date.now() + '-' + Math.round(Math.random() * 1e4), end: Date.now() + secs * 1000, total: secs, label, rid, step, done: false});
+  save(); renderTimers(); runTick();
+  toast('Časovač běží: ' + clock(secs));
+}
+function runTick() {
+  if (tick || !S.timers.length) return;
+  tick = setInterval(() => {
+    let ch = false;
+    S.timers.forEach(t => { if (!t.done && leftOf(t) === 0) { t.done = true; ch = true; ring(); } });
+    if (ch) save();
+    renderTimers();
+    if (!S.timers.length) { clearInterval(tick); tick = null; }
+  }, 500);
 }
 function ring() {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    [0, .35, .7].forEach(d => {
+    unlockAudio();
+    if (actx) [0, .4, .8, 1.2].forEach(d => {
       const o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      o.frequency.value = d % .8 ? 660 : 880; o.connect(g); g.connect(actx.destination);
       g.gain.setValueAtTime(.0001, actx.currentTime + d);
-      g.gain.exponentialRampToValueAtTime(.3, actx.currentTime + d + .02);
-      g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d + .25);
-      o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .3);
+      g.gain.exponentialRampToValueAtTime(.35, actx.currentTime + d + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d + .3);
+      o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .35);
     });
   } catch (e) {}
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
 }
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-tstop]');
-  if (b) { timers = timers.filter(t => String(t.id) !== b.dataset.tstop); renderTimers(); }
-  const t = e.target.closest('[data-timer]');
-  if (t) addTimer(+t.dataset.timer, (curCook ? byId[curCook].name : (curDetail ? byId[curDetail].name : 'Krok')) + ' · krok ' + t.dataset.step);
+function timerHTML(t) {
+  const left = leftOf(t);
+  return '<div class="timer' + (t.done ? ' done' : '') + '" role="timer">' +
+    '<span class="v">' + (t.done ? 'Hotovo' : clock(left)) + '</span>' +
+    '<span class="l"><b>' + esc(t.label) + '</b>' + (t.step ? 'krok ' + t.step : '') + '</span>' +
+    '<button class="ib" data-tstop="' + esc(t.id) + '" aria-label="' + (t.done ? 'Zavřít' : 'Zrušit') + ' časovač">' + ico('close') + '</button></div>';
+}
+function renderTimers() {
+  const html = S.timers.map(timerHTML).join('');
+  const dock = $('#dock');
+  dock.innerHTML = curCook ? '' : html;
+  const ck = $('#ck-timers'); if (ck) ck.innerHTML = html;
+  const h = curCook || !S.timers.length ? 0 : dock.offsetHeight + 8;
+  document.documentElement.style.setProperty('--dock-h', h + 'px');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    let ch = false;
+    S.timers.forEach(t => { if (!t.done && leftOf(t) === 0) { t.done = true; ch = true; ring(); } });
+    if (ch) save();
+    renderTimers();
+    if (curCook && S.prefs.wake) lockWake();
+  }
 });
 
-/* ---------------- spíž ---------------- */
+/* =================== spíž =================== */
 let PANTRY = [];
-/* ruční slovník: klíč spíže -> vzory, kterými poznáme surovinu v receptu */
+/* klíče spíže zůstávají stejné jako v původní verzi (kvůli uloženým datům) */
 const PMATCH = {
   'gochujang': 'gochujang',
   'sezamovy olej': 'sezamov\\w* olej',
@@ -226,32 +279,28 @@ const PMATCH = {
   'bramborovy nebo kukuricny skrob': 'skrob',
   'sezamova seminka': 'sezam'
 };
-function pantryKey(item) { return norm(item.split('—')[0].split('(')[0].trim()); }
-function pantryHas(item) { return !!S.pantry[pantryKey(item)]; }
+const pantryKey = item => norm(item.split('—')[0].split('(')[0].trim());
+const pantryHas = item => !!S.pantry[pantryKey(item)];
+const reCache = {};
 function pantryRe(item) {
   const k = pantryKey(item);
+  if (reCache[k] !== undefined) return reCache[k];
   const src = PMATCH[k] || k.split(/[^a-z0-9]+/).filter(w => w.length > 3).map(w => w.slice(0, 5)).join('.*');
-  try { return new RegExp(src, 'i'); } catch (e) { return null; }
+  try { reCache[k] = new RegExp(src, 'i'); } catch (e) { reCache[k] = null; }
+  return reCache[k];
 }
-/* suroviny ze spíže, které recept potřebuje */
-function exoticFor(r) {
-  const hay = norm(r.ing.join(' | '));
-  return PANTRY.filter(p => { const re = pantryRe(p); return re && re.test(hay); });
-}
-function missingFor(r) { return exoticFor(r).filter(p => !pantryHas(p)); }
-/* má uživatel tuhle konkrétní surovinu doma? */
-function ownedLine(text) {
-  const t = norm(text);
-  return PANTRY.some(p => { const re = pantryRe(p); return pantryHas(p) && re && re.test(t); });
-}
+function exoticFor(r) { const hay = norm(r.ing.join(' | ')); return PANTRY.filter(p => { const re = pantryRe(p); return re && re.test(hay); }); }
+const missingFor = r => exoticFor(r).filter(p => !pantryHas(p));
+function ownedLine(text) { const t = norm(text); return PANTRY.some(p => { const re = pantryRe(p); return pantryHas(p) && re && re.test(t); }); }
 
-/* ---------------- filtrování ---------------- */
-function minutesOf(r) { const m = /(\d+)\s*(min|hod)/i.exec(r.time); if (!m) return 999; return +m[1] * (/hod/i.test(m[2]) ? 60 : 1); }
+/* =================== filtry =================== */
+let filters = {sec: null, quick: false, easy: false, fav: false, pantry: false, q: ''};
+const anyFilter = () => filters.quick || filters.easy || filters.fav || filters.pantry || !!filters.q.trim();
 function list() {
   const q = norm(filters.q).trim();
   return R.filter(r => {
     if (filters.sec && r.sec !== filters.sec) return false;
-    if (filters.quick && minutesOf(r) > 30) return false;
+    if (filters.quick && !quick(r)) return false;
     if (filters.easy && norm(r.diff) !== 'snadne') return false;
     if (filters.fav && !S.fav[r.id]) return false;
     if (filters.pantry && missingFor(r).length) return false;
@@ -263,197 +312,288 @@ function list() {
   });
 }
 
-/* ---------------- render: domů ---------------- */
-function renderChips() {
-  const c = [
-    {k:'fav', l:'♥ Oblíbené'},
-    {k:'quick', l:'Do 30 minut'},
-    {k:'easy', l:'Snadné'},
-    {k:'pantry', l:'Mám suroviny'}
-  ];
-  $('#chips').innerHTML =
-    Object.keys(SEC).map(k => '<button class="chip" data-sec="' + k + '" style="--c:var(--' + k + ')">' +
-      esc(SEC[k].name) + '</button>').join('') +
-    c.map(x => '<button class="chip" data-f="' + x.k + '">' + x.l + '</button>').join('');
-  $$('#chips .chip').forEach(b => {
-    if (b.dataset.sec) b.classList.toggle('on', filters.sec === b.dataset.sec);
-    if (b.dataset.f) b.classList.toggle('on', !!filters[b.dataset.f]);
-  });
+/* =================== domů =================== */
+const secInfo = k => (DATA.sections || []).find(s => s.key === k) || {key: k, title: SEC[k].name, sub: ''};
+function favBtn(r, cls) {
+  const on = !!S.fav[r.id];
+  return '<button class="fav ' + (cls || '') + '" data-fav="' + r.id + '" aria-pressed="' + on + '" aria-label="Oblíbené: ' + esc(r.name) + '">' +
+    ico('heart', on ? 'fill' : '') + '</button>';
 }
-function cardHTML(r) {
-  const c = S.cooked[r.id], ph = photoOf(r);
-  const style = ' style="--accent:var(--' + r.sec + ');--accent-light:var(--' + r.sec + '-light)"';
-  const meta = '<div class="meta"><b>' + esc(r.time) + '</b><span>·</span><span>' + esc(r.diff) + '</span>' +
-    (c && c.n ? '<span class="badge">uvařeno ' + c.n + '×</span>' : '') + '</div>';
-  const fav = '<span class="fav' + (S.fav[r.id] ? ' on' : '') + '" data-fav="' + r.id + '">' + (S.fav[r.id] ? '♥' : '♡') + '</span>';
-  if (!ph) {
-    return '<button class="card compact" data-open="' + r.id + '"' + style + '><div class="body">' + fav +
-      '<span class="land">' + esc(SEC[r.sec].name) + '</span>' +
-      '<h3>' + esc(r.name) + '</h3><p class="sub">' + esc(r.sub) + '</p>' + meta + '</div></button>';
-  }
-  return '<button class="card" data-open="' + r.id + '"' + style + '>' +
-    '<div class="ph"><img loading="lazy" decoding="async" src="' + esc(ph) + '" alt="">' +
-      '<span class="flagdot">' + esc(SEC[r.sec].name) + '</span>' + fav +
-    '</div><div class="body"><h3>' + esc(r.name) + '</h3><p class="sub">' + esc(r.sub) + '</p>' + meta + '</div></button>';
+function metaHTML(r) {
+  const c = S.cooked[r.id];
+  return '<p class="meta"><b>' + cz(r.time) + '</b><span>' + esc(r.diff) + '</span>' +
+    (c && c.n ? '<span>uvařeno ' + c.n + '×</span>' : '') + '</p>';
 }
-function bannerHTML() {
-  if (filters.q) return '';
-  if (filters.sec) {
-    const s = (DATA.sections || []).find(x => x.key === filters.sec);
-    if (!s || !s.hero) return '';
-    return '<div class="banner" style="--accent:var(--' + s.key + ')"><img src="' + esc(imgSrc(s.hero)) + '" alt="">' +
-      '<div class="cap"><h2>' + esc(s.title) + '</h2><p>' + esc(s.sub) + '</p></div></div>';
-  }
-  if (!DATA.cover) return '';
-  return '<div class="banner"><img src="' + esc(imgSrc(DATA.cover)) + '" alt="">' +
-    '<div class="cap"><h2>Vietnam · Korea · Japonsko</h2><p>' + R.length + ' receptů, sushi a jeden havajský bonus</p></div></div>';
+const imgTag = (r, sizes) => '<img src="' + esc(photoOf(r)) + '" alt="" loading="lazy" decoding="async" width="' + (r.w || 1200) + '" height="' + (r.h || 800) + '" data-vt="' + r.id + '">';
+function leadHTML(r) {
+  return '<article class="lead" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '">' +
+    '<div class="ph">' + imgTag(r) + '</div><div class="tx"><span class="no">' + esc(r.num) + '</span>' +
+    '<h3 class="disp">' + cz(r.name) + '</h3><p class="sub">' + cz(r.sub) + '</p>' + metaHTML(r) + '</div></a>' + favBtn(r, 'on-ph') + '</article>';
+}
+function duoHTML(r) {
+  return '<article class="duo-it" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '">' +
+    '<div class="ph">' + imgTag(r) + '</div><h3 class="disp">' + cz(r.name) + '</h3><p class="sub">' + cz(r.sub) + '</p>' +
+    '<p class="meta"><b>' + cz(r.time) + '</b></p></a>' + favBtn(r, 'on-ph') + '</article>';
+}
+function rowHTML(r) {
+  return '<article class="row" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '">' +
+    '<div class="ph">' + imgTag(r) + '</div><span class="tx"><h3 class="disp">' + cz(r.name) + '</h3>' +
+    '<span class="sub">' + cz(r.sub) + '</span><span class="meta"><b>' + cz(r.time) + '</b>' +
+    (S.cooked[r.id] && S.cooked[r.id].n ? '<span>uvařeno ' + S.cooked[r.id].n + '×</span>' : '') + '</span></span></a>' +
+    favBtn(r) + '</article>';
+}
+function blockHTML(l) {
+  /* rytmus: jedna velká, dvojice, pak řádky */
+  if (!l.length) return '';
+  let h = leadHTML(l[0]);
+  if (l.length >= 3) h += '<div class="duo">' + duoHTML(l[1]) + duoHTML(l[2]) + '</div>' + l.slice(3).map(rowHTML).join('');
+  else h += l.slice(1).map(rowHTML).join('');
+  return h;
+}
+function openerHTML(k, l, withHero) {
+  const s = secInfo(k), mins = l.map(minutesOf).filter(m => m < 999);
+  const span = mins.length > 1 ? 'od ' + durWord(Math.min.apply(0, mins)) + ' do ' + durWord(Math.max.apply(0, mins)) : '';
+  return '<header class="open tex" data-sec="' + k + '">' +
+    (withHero && s.hero ? '<div class="hero"><img src="' + esc(s.hero) + '" alt="" decoding="async"></div>' : '') +
+    '<h2 class="disp">' + esc(s.title || SEC[k].name) + '</h2>' +
+    (s.sub ? '<p class="disp-i">' + cz(s.sub) + '</p>' : '') +
+    '<p class="n">' + l.length + ' ' + plural(l.length, 'recept', 'recepty', 'receptů') + (span ? ' · ' + span : '') + '</p></header>';
+}
+function renderIdx() {
+  const items = [['', 'Vše', R.length]].concat(SEC_ORDER.map(k => [k, SEC[k].name, R.filter(r => r.sec === k).length]));
+  $('#idx').innerHTML = items.map(([k, n, c]) =>
+    '<button data-sec="' + (k || 'all') + '" data-idx="' + k + '" aria-pressed="' + ((filters.sec || '') === k) + '">' + n + '<sup>' + c + '</sup></button>').join('');
+}
+function renderFilt() {
+  const f = [['quick','Do 30 minut'],['easy','Snadné'],['fav','Oblíbené'],['pantry','Mám doma']];
+  $('#filt').innerHTML = f.map(([k, l]) => '<button class="tg" data-f="' + k + '" aria-pressed="' + !!filters[k] + '">' + l + '</button>').join('') +
+    '<button class="tg out" id="lucky">' + ico('dice') + 'Vyber za mě</button>';
 }
 function renderHome() {
   const l = list();
-  $('#cards').innerHTML = bannerHTML() + (l.length ? l.map(cardHTML).join('')
-    : '<div class="empty"><b>Nic se netrefilo</b>Zkus jiné slovo nebo vypni filtry.</div>');
-  $('#count').textContent = l.length + (l.length === 1 ? ' recept' : (l.length < 5 ? ' recepty' : ' receptů'));
-  renderChips();
+  let h = '';
+  if (!anyFilter() && !filters.sec) {
+    h = SEC_ORDER.map(k => { const s = l.filter(r => r.sec === k); return '<section class="sec" data-sec="' + k + '">' + openerHTML(k, s) + blockHTML(s) + '</section>'; }).join('');
+  } else if (!anyFilter()) {
+    h = '<section class="sec" data-sec="' + filters.sec + '">' + openerHTML(filters.sec, l, true) + blockHTML(l) + '</section>';
+  } else if (l.length) {
+    h = '<p class="res">' + l.length + ' ' + plural(l.length, 'recept', 'recepty', 'receptů') + '</p>' + l.map(rowHTML).join('');
+  } else {
+    h = '<p class="empty"><b>Nic se netrefilo</b>Zkus jiné slovo nebo vypni některý filtr.</p>';
+  }
+  $('#feed').innerHTML = h;
+  renderIdx(); renderFilt();
+  $('#dek-n').textContent = R.length + ' receptů';
+}
+function refreshFavs(id) {
+  $$('[data-fav="' + id + '"]').forEach(b => {
+    const on = !!S.fav[id];
+    b.setAttribute('aria-pressed', on);
+    $('svg', b).classList.toggle('fill', on);
+  });
 }
 
-/* ---------------- render: detail ---------------- */
-function ingList(r) {
+/* =================== vrstvy a historie (systémové „zpět“) =================== */
+const layers = [];
+function pushLayer(name) { layers.push(name); try { history.pushState({layer: name, n: layers.length}, ''); } catch (e) {} }
+function closeLayer(name) {
+  if (layers[layers.length - 1] === name) history.back();
+  else { const i = layers.lastIndexOf(name); if (i >= 0) layers.splice(i, 1); hideLayer(name); }
+}
+window.addEventListener('popstate', () => { const name = layers.pop(); if (name) hideLayer(name); });
+function hideLayer(name) {
+  if (name === 'sheet') hideSheet();
+  else if (name === 'cook') hideCook();
+  else if (name === 'detail') hideDetail();
+  else if (name === 'settings') hideSettings();
+}
+function syncOverlay() {
+  const any = !$('#detail').hidden || !$('#cook').hidden || !$('#settings').hidden;
+  document.body.classList.toggle('overlay', any);
+  renderTimers();
+}
+
+/* =================== detail =================== */
+let curDetail = null;
+function kickHTML(r) {
+  const same = R.filter(x => x.sec === r.sec), i = same.indexOf(r) + 1;
+  return SEC[r.sec].name + (same.length > 1 ? ', recept ' + i + ' z ' + same.length : '');
+}
+function titleSize(name) { const n = name.length; return n <= 9 ? 'xl' : n <= 15 ? 'l' : 'm'; }
+function ingRows(r) {
   const ratio = ratioOf(r), done = S.ingdone[r.id] || {};
-  return '<ul class="ings">' + r.ing.map((t, i) => {
-    const head = /^[A-ZÁ-Ž][^:]{2,28}:$/.test(t.trim());
-    if (head) return '<li class="head">' + esc(t) + '</li>';
-    return '<li class="' + (done[i] ? 'done' : '') + '" data-ing="' + i + '"><span class="box">✓</span>' +
-      '<span class="t">' + scaleIng(t, ratio) + '</span></li>';
-  }).join('') + '</ul>';
+  return r.ing.map((t, i) => {
+    if (isHead(t)) return '<li class="head disp-i">' + cz(t) + '</li>';
+    const s = splitIng(t), owned = ownedLine(t);
+    return '<li><button class="ing" data-ing="' + i + '" aria-pressed="' + !!done[i] + '">' +
+      '<span class="q">' + (s.q ? ingHTML(s.q, ratio) : '') + '</span>' +
+      '<span class="n">' + ingHTML(s.name, ratio) + (owned ? '<small>doma</small>' : '') + '</span></button></li>';
+  }).join('');
+}
+function servHTML(r) {
+  const b = baseServ(r);
+  if (!b) return '';
+  const v = servOf(r);
+  return '<div class="stepper" role="group" aria-label="Počet porcí"><button data-serv="-1" aria-label="Méně porcí"' + (v <= 1 ? ' disabled' : '') + '>' + ico('minus') + '</button>' +
+    '<output aria-live="polite">' + v + '</output><button data-serv="1" aria-label="Více porcí"' + (v >= 50 ? ' disabled' : '') + '>' + ico('plus') + '</button></div>';
+}
+function servNote(r) {
+  const b = baseServ(r), any = Object.keys(S.ingdone[r.id] || {}).length;
+  const t = b ? (servOf(r) === b ? 'Na ' + b + ' ' + plural(b, 'porci', 'porce', 'porcí') : 'Přepočteno z ' + b + ' na ' + servOf(r) + ' ' + plural(servOf(r), 'porci', 'porce', 'porcí'))
+    : 'Množství: ' + esc(r.serv);
+  return '<span>' + t + '</span>' + (any ? '<button class="link" data-ingreset>Zrušit odškrtnutí</button>' : '<span>Klepnutím surovinu odškrtneš</span>');
+}
+function journalHTML(r) {
+  const c = S.cooked[r.id] || {}, rate = c.rate || 0;
+  return '<div class="stars" role="group" aria-label="Hodnocení">' + [1,2,3,4,5].map(n =>
+      '<button data-rate="' + n + '" aria-label="' + n + ' z 5" aria-pressed="' + (rate >= n) + '">' + ico('heart', rate >= n ? 'fill' : '') + '</button>').join('') + '</div>' +
+    '<p class="cooked"><span>' + (c.n ? 'Uvařeno ' + c.n + '× · naposledy ' + esc(c.last || '') : 'Zatím neuvařeno') + '</span>' +
+    '<button class="btn ghost" data-cooked="' + r.id + '">Uvařeno dnes</button></p>';
 }
 function detailHTML(r) {
-  const b = baseServ(r), miss = missingFor(r), c = S.cooked[r.id] || {};
-  return '<div class="d-hero' + (photoOf(r) ? '' : ' noph') + '">' +
-      (photoOf(r) ? '<img src="' + esc(photoOf(r)) + '" alt="">' : '') +
-      '<button class="d-back" data-back aria-label="Zpět">‹</button>' +
-      '<div class="d-tools">' +
-        '<button data-photo="' + r.id + '" aria-label="Vlastní fotka">' + ICO.cam + '</button>' +
-        '<button data-fav="' + r.id + '" class="' + (S.fav[r.id] ? 'on' : '') + '" aria-label="Oblíbené">' + (S.fav[r.id] ? '♥' : '♡') + '</button>' +
-      '</div>' +
-      '<div class="d-titles"><span class="eyebrow">' + esc(SEC[r.sec].short) + '</span>' +
-      '<h2>' + esc(r.name) + '</h2><p>' + esc(r.sub) + '</p></div>' +
-    '</div>' +
-    '<div class="d-meta"><div><b>ČAS</b><span>' + esc(r.time) + '</span></div>' +
-      '<div><b>OBTÍŽNOST</b><span>' + esc(r.diff) + '</span></div>' +
-      '<div><b>PORCE</b><span>' + esc(r.serv) + '</span></div></div>' +
-    '<div class="d-body">' +
-      '<p class="d-desc">' + esc(r.desc) + '</p>' +
-      (miss.length ? '<div class="tip"><b>CHYBÍ VE SPÍŽI</b>' + miss.map(m => esc(m.split('—')[0].trim())).join(' · ') + '</div>' : '') +
-      '<div class="sec-h"><h4>INGREDIENCE</h4><div class="rule"></div><span class="mini" data-addcart="' + r.id + '">+ na nákup</span></div>' +
-      (b ? '<div class="serv"><span class="lbl">Počet porcí<br><span class="base">recept je psaný na ' + b + '</span></span>' +
-        '<button data-serv="-1" ' + (servOf(r) <= 1 ? 'disabled' : '') + '>–</button>' +
-        '<button class="n" data-servset="1">' + servOf(r) + '</button>' +
-        '<button data-serv="1" ' + (servOf(r) >= 50 ? 'disabled' : '') + '>+</button></div>' : '') +
-      '<div id="ingbox">' + ingList(r) + '</div>' +
-      '<div class="sec-h"><h4>POSTUP</h4><div class="rule"></div><span class="mini">' + r.steps.length + ' kroků</span></div>' +
-      '<ol class="steps">' + r.steps.map((s, i) => '<li><div class="stxt">' + stepHTML(s, i) + '</div></li>').join('') + '</ol>' +
-      (r.tip ? '<div class="tip"><b>TIP</b>' + esc(r.tip) + '</div>' : '') +
-      '<div class="sec-h"><h4>MOJE POZNÁMKY</h4><div class="rule"></div></div>' +
-      '<div class="stars">' + [1,2,3,4,5].map(n => '<button data-rate="' + n + '" class="' + ((c.rate || 0) >= n ? 'on' : '') + '">' + ((c.rate || 0) >= n ? '★' : '☆') + '</button>').join('') + '</div>' +
-      '<div class="cooked"><span>' + (c.n ? 'Uvařeno ' + c.n + '× · naposled ' + esc(c.last) : 'Zatím neuvařeno') + '</span>' +
-        '<button class="tool" data-cooked="' + r.id + '">Uvařeno dnes</button></div>' +
-      '<textarea class="note-in" id="note" placeholder="Co příště jinak…">' + esc(c.note || '') + '</textarea>' +
-    '</div>' +
-    '<div class="d-actions">' +
-      '<button class="btn ghost" data-plan="' + r.id + '">Do plánu</button>' +
-      '<button class="btn" data-cook="' + r.id + '">Vařit krok za krokem</button>' +
-    '</div>';
+  const t = r.time.split('+'), miss = missingFor(r);
+  const ph = photoOf(r);
+  return '<div class="d-ph' + (ph ? '' : ' noph') + '">' + (ph ? '<img src="' + esc(ph) + '" alt="" id="d-img" decoding="async">' : '') +
+      '<div class="bar"><button class="ib solid" data-back aria-label="Zpět">' + ico('back') + '</button>' +
+      '<button class="ib solid" data-photo="' + r.id + '" aria-label="Vlastní fotka">' + ico('camera') + '</button>' +
+      favBtn(r, 'ib solid') + '</div></div>' +
+    '<header class="d-head"><p class="kick">' + kickHTML(r) + '</p>' +
+      '<h1 class="disp t-' + titleSize(r.name) + '">' + cz(r.name) + '</h1><p class="sub">' + cz(r.sub) + '</p></header>' +
+    '<dl class="facts tex"><div><dt class="sr">Čas</dt><dd><b>' + cz(t[0].trim()) + '</b><span>' + (t[1] ? '+ ' + cz(t[1].trim()) : 'celkem') + '</span></dd></div>' +
+      '<div><dt class="sr">Obtížnost</dt><dd><b>' + esc(r.diff) + '</b><span>obtížnost</span></dd></div>' +
+      '<div><dt class="sr">' + (baseServ(r) ? 'Porce' : 'Množství') + '</dt><dd><b>' + esc(r.serv) + '</b><span>' + (baseServ(r) ? plural(baseServ(r), 'porce', 'porce', 'porcí') : 'množství') + '</span></dd></div></dl>' +
+    '<p class="lede d-desc">' + cz(r.desc) + '</p>' +
+    (miss.length ? '<p class="miss"><b>Chybí ti doma:</b> ' + miss.map(m => cz(m.split('—')[0].trim())).join(', ') + '</p>' : '') +
+    '<div class="sech"><h2 class="disp">Suroviny</h2><span id="d-serv">' + servHTML(r) + '</span></div>' +
+    '<p class="d-note" id="d-note">' + servNote(r) + '</p>' +
+    '<ul class="ings" id="d-ings">' + ingRows(r) + '</ul>' +
+    '<div class="sech"><h2 class="disp">Postup</h2><span class="small">' + r.steps.length + ' ' + plural(r.steps.length, 'krok', 'kroky', 'kroků') + '</span></div>' +
+    '<ol class="steps">' + r.steps.map((s, i) => '<li><span class="sn" aria-hidden="true">' + (i + 1) + '</span><p>' + stepHTML(s, i) + '</p></li>').join('') + '</ol>' +
+    (r.tip ? '<aside class="tip"><p class="disp-i">' + cz(r.tip) + '</p></aside>' : '') +
+    '<div class="sech"><h2 class="disp">Deník</h2></div>' +
+    '<div class="journal" id="d-journal">' + journalHTML(r) + '</div>' +
+    '<label class="sr" for="note">Poznámka k receptu</label>' +
+    '<textarea class="note" id="note" placeholder="Co příště jinak…" rows="3">' + esc((S.cooked[r.id] || {}).note || '') + '</textarea>' +
+    '<div class="d-act"><button class="ib line" data-addcart="' + r.id + '" aria-label="Přidat suroviny na nákup">' + ico('bag') + '</button>' +
+      '<button class="ib line" data-plan="' + r.id + '" aria-label="Zařadit do plánu">' + ico('cal') + '</button>' +
+      '<button class="btn" data-cook="' + r.id + '">' + ico('play', 'fill') + (S.cookStep[r.id] ? 'Pokračovat krokem ' + (S.cookStep[r.id] + 1) : 'Vařit krok za krokem') + '</button></div>';
 }
-/* překryvy zapisujeme do historie, aby fungovalo systémové „zpět" */
-let pushed = 0;
-function pushOverlay() { pushed++; try { history.pushState({ov: pushed}, ''); } catch (e) {} }
-function popOverlay() { if (pushed > 0) { history.back(); return true; } return false; }
-window.addEventListener('popstate', () => {
-  if (pushed > 0) pushed--;
-  if (curCook) closeCook(true);
-  else if (curDetail) closeDetail(true);
-  else closeSheet();
-});
-
-function openDetail(id, keep) {
+function openDetail(id, srcImg) {
   const r = byId[id]; if (!r) return;
-  if (!curDetail && !keep) pushOverlay();
-  curDetail = id;
   const d = $('#detail');
-  d.style.setProperty('--accent', 'var(--' + r.sec + ')');
-  d.style.setProperty('--accent-light', 'var(--' + r.sec + '-light)');
-  d.innerHTML = detailHTML(r);
-  d.scrollTop = 0;
-  d.classList.add('on'); d.setAttribute('aria-hidden', 'false');
-  document.body.style.overflow = 'hidden';
-}
-function closeDetail(fromPop) {
-  if (!fromPop && popOverlay()) return;
-  curDetail = null;
-  $('#detail').classList.remove('on');
-  $('#detail').setAttribute('aria-hidden', 'true');
-  document.body.style.overflow = '';
-  renderHome();
-}
-function refreshIngs() { const r = byId[curDetail]; if (r) $('#ingbox').innerHTML = ingList(r); }
-
-/* ---------------- vaření ---------------- */
-function renderCook() {
-  const r = byId[curCook]; if (!r) return;
-  const n = r.steps.length;
-  $('#cook').innerHTML =
-    '<div class="cook-top"><button class="iconbtn" data-cookclose aria-label="Konec vaření">✕</button>' +
-      '<span class="nm">' + esc(r.name) + '</span>' +
-      '<button class="iconbtn" data-cookings aria-label="Suroviny">☰</button></div>' +
-    '<div class="cook-bars">' + r.steps.map((s, i) => '<i class="' + (i <= cookStep ? 'on' : '') + '"></i>').join('') + '</div>' +
-    '<div class="cook-body"><div class="n">KROK ' + (cookStep + 1) + ' / ' + n + '</div>' +
-      '<div class="txt">' + stepHTML(r.steps[cookStep], cookStep) + '</div></div>' +
-    '<div class="cook-nav">' +
-      (cookStep > 0 ? '<button class="btn ghost" data-cookgo="-1">‹ Zpět</button>' : '') +
-      (cookStep < n - 1 ? '<button class="btn" data-cookgo="1">Další krok ›</button>'
-        : '<button class="btn" data-cookdone="' + r.id + '">Hotovo — uvařeno ✓</button>') +
-    '</div>';
-  $('#cook').style.setProperty('--accent', 'var(--' + r.sec + ')');
-  $('#cook').style.setProperty('--accent-light', 'var(--' + r.sec + '-light)');
-}
-async function openCook(id) {
-  if (!curCook) pushOverlay();
-  curCook = id; cookStep = 0;
-  $('#cook').classList.add('on'); $('#cook').setAttribute('aria-hidden', 'false');
-  renderCook();
-  if (S.prefs.wake && 'wakeLock' in navigator) {
-    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  const show = () => {
+    curDetail = id;
+    d.dataset.sec = r.sec;
+    d.innerHTML = detailHTML(r);
+    d.hidden = false; d.scrollTop = 0;
+    const hi = $('#d-img'); if (hi && srcImg) hi.style.viewTransitionName = 'hero';
+    syncOverlay();
+  };
+  if (!curDetail) pushLayer('detail');
+  if (srcImg && document.startViewTransition && !reduced()) {
+    srcImg.style.viewTransitionName = 'hero';
+    const vt = document.startViewTransition(() => { srcImg.style.viewTransitionName = ''; show(); });
+    vt.finished.finally(() => { const hi = $('#d-img'); if (hi) hi.style.viewTransitionName = ''; });
+  } else {
+    show();
+    if (!reduced()) { d.classList.remove('enter'); void d.offsetWidth; d.classList.add('enter'); }
   }
 }
-function closeCook(fromPop) {
-  if (!fromPop && popOverlay()) return;
-  curCook = null;
-  $('#cook').classList.remove('on'); $('#cook').setAttribute('aria-hidden', 'true');
-  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+function hideDetail() {
+  const d = $('#detail'), id = curDetail;
+  const target = id && $$('#feed img[data-vt="' + id + '"]').find(im => { const b = im.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
+  const hide = () => {
+    curDetail = null; d.hidden = true; d.innerHTML = '';
+    if (target) target.style.viewTransitionName = 'hero';
+    syncOverlay();
+  };
+  const hi = $('#d-img');
+  if (target && hi && document.startViewTransition && !reduced() && d.scrollTop < 200) {
+    hi.style.viewTransitionName = 'hero';
+    const vt = document.startViewTransition(hide);
+    vt.finished.finally(() => { target.style.viewTransitionName = ''; });
+  } else { hide(); if (target) target.style.viewTransitionName = ''; }
 }
-/* přejetí prstem mezi kroky */
+function refreshIngs() {
+  const r = byId[curDetail]; if (!r) return;
+  $('#d-ings').innerHTML = ingRows(r);
+  $('#d-serv').innerHTML = servHTML(r);
+  $('#d-note').innerHTML = servNote(r);
+}
+function refreshJournal() { const r = byId[curDetail]; if (r) $('#d-journal').innerHTML = journalHTML(r); }
+
+/* =================== vaření =================== */
+let curCook = null, cookStep = 0, wakeLock = null;
+async function lockWake() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (e) {}
+}
+function renderCook() {
+  const r = byId[curCook]; if (!r) return;
+  const n = r.steps.length, k = cookStep, last = k === n - 1;
+  const c = $('#cook');
+  c.dataset.sec = r.sec;
+  c.innerHTML =
+    '<div class="ck-top"><button class="ib" data-cookclose aria-label="Ukončit vaření">' + ico('close') + '</button>' +
+      '<span class="nm disp">' + cz(r.name) + '</span><button class="ib" data-cookings aria-label="Suroviny">' + ico('list') + '</button></div>' +
+    '<div class="prog" role="progressbar" aria-valuemin="1" aria-valuemax="' + n + '" aria-valuenow="' + (k + 1) + '" aria-label="Postup vaření">' +
+      r.steps.map((s, i) => '<i class="' + (i <= k ? 'on' : '') + '"></i>').join('') + '</div>' +
+    '<div class="ck-timers" id="ck-timers"></div>' +
+    '<div class="ck-body" id="ck-body"><p class="ck-n"><b class="disp">' + (k + 1) + '</b><span>z ' + n + '</span></p>' +
+      '<p class="ck-tx disp" aria-live="polite">' + stepHTML(r.steps[k], k) + '</p>' +
+      (last ? '' : '<p class="ck-next"><b>Potom:</b> ' + cz(r.steps[k + 1].length > 90 ? r.steps[k + 1].slice(0, 88).replace(/\s\S*$/, '') + '…' : r.steps[k + 1]) + '</p>') + '</div>' +
+    '<div class="zones"><button data-cookgo="-1"' + (k === 0 ? ' disabled' : '') + '>' + ico('back') + 'Zpět</button>' +
+      (last ? '<button class="go" data-cookdone="' + r.id + '">Hotovo, uvařeno' + ico('check') + '</button>'
+            : '<button class="go" data-cookgo="1">Další krok' + ico('next') + '</button>') + '</div>';
+  renderTimers();
+}
+function setStep(k) {
+  const r = byId[curCook]; if (!r) return;
+  cookStep = Math.max(0, Math.min(r.steps.length - 1, k));
+  S.cookStep[curCook] = cookStep; if (!cookStep) delete S.cookStep[curCook];
+  save(); renderCook();
+}
+function openCook(id) {
+  const r = byId[id]; if (!r) return;
+  if (!curCook) pushLayer('cook');
+  curCook = id;
+  const saved = S.cookStep[id] || 0;
+  cookStep = saved > 0 && saved < r.steps.length ? saved : 0;
+  const c = $('#cook'); c.hidden = false;
+  renderCook(); syncOverlay();
+  if (cookStep) toast('Pokračuješ krokem ' + (cookStep + 1) + ' z ' + r.steps.length);
+  if (S.prefs.wake) lockWake();
+}
+function hideCook() {
+  curCook = null;
+  $('#cook').hidden = true; $('#cook').innerHTML = '';
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  syncOverlay();
+  if (curDetail) { const b = $('#detail [data-cook]'); const r = byId[curDetail];
+    if (b && r) b.innerHTML = ico('play', 'fill') + (S.cookStep[r.id] ? 'Pokračovat krokem ' + (S.cookStep[r.id] + 1) : 'Vařit krok za krokem'); }
+}
+/* přejetí prstem a klepnutí do levé / pravé části */
 (function () {
-  let x0 = null, y0 = null;
+  let x0 = null, y0 = null, moved = false;
   const el = $('#cook');
-  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive: true});
+  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; moved = false; }, {passive: true});
+  el.addEventListener('touchmove', () => { moved = true; }, {passive: true});
   el.addEventListener('touchend', e => {
     if (x0 == null || !curCook) return;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) < 55 || Math.abs(dy) > Math.abs(dx)) return;
-    const r = byId[curCook];
-    cookStep = Math.max(0, Math.min(r.steps.length - 1, cookStep + (dx < 0 ? 1 : -1)));
-    renderCook();
+    setStep(cookStep + (dx < 0 ? 1 : -1));
   }, {passive: true});
+  el.addEventListener('click', e => {
+    if (!curCook || e.target.closest('button,a,input')) return;
+    if (!e.target.closest('#ck-body')) return;
+    const w = el.clientWidth;
+    setStep(cookStep + (e.clientX < w * 0.33 ? -1 : 1));
+  });
 })();
 
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && curCook && S.prefs.wake && 'wakeLock' in navigator && !wakeLock) {
-    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
-  }
-});
-
-/* ---------------- nákupní seznam ---------------- */
+/* =================== nákup =================== */
 function cartAdd(items, src) {
   items.forEach(t => {
     const k = norm(t);
@@ -461,124 +601,157 @@ function cartAdd(items, src) {
     if (ex) { if (src && ex.src.indexOf(src) < 0) ex.src.push(src); ex.done = false; }
     else S.cart.push({t: t, src: src ? [src] : [], done: false});
   });
-  save(); renderCart(); navDot();
+  save(); renderCart(); badge();
+}
+function cartRow(c, i) {
+  return '<li class="crow"><button class="tick" data-cart="' + i + '" aria-pressed="' + c.done + '"><span class="chk">' + ico('check') + '</span>' +
+    '<span class="t">' + cz(c.t) + (c.src && c.src.length ? '<small>' + cz(c.src.join(', ')) + '</small>' : '') + '</span></button>' +
+    '<button class="ib" data-cartdel="' + i + '" aria-label="Smazat ' + esc(c.t) + '">' + ico('close') + '</button></li>';
 }
 function renderCart() {
-  const open = S.cart.filter(c => !c.done), done = S.cart.filter(c => c.done);
-  const row = c => '<div class="row' + (c.done ? ' done' : '') + '" data-cart="' + esc(c.t) + '"><span class="box">✓</span>' +
-    '<span class="t">' + esc(c.t) + (c.src && c.src.length ? '<span class="src">' + esc(c.src.join(' · ')) + '</span>' : '') + '</span>' +
-    '<button class="del" data-cartdel="' + esc(c.t) + '" aria-label="Smazat">✕</button></div>';
-  $('#cart-list').innerHTML =
-    '<div class="panel"><h3>K nákupu<span class="n">' + open.length + ' položek</span></h3>' +
-      (open.length ? open.map(row).join('') : '<div class="row" style="color:var(--gray)">Zatím prázdno — otevři recept a klepni na „+ na nákup".</div>') +
-      '<div class="addrow"><input id="cart-new" placeholder="Přidat položku…" enterkeyhint="done"><button id="cart-add">Přidat</button></div></div>' +
-    (done.length ? '<div class="panel"><h3>V košíku<span class="n">' + done.length + '</span></h3>' + done.map(row).join('') + '</div>' : '');
+  const idx = S.cart.map((c, i) => [c, i]);
+  const open = idx.filter(([c]) => !c.done), done = idx.filter(([c]) => c.done);
+  $('#cart-dek').textContent = open.length ? open.length + ' ' + plural(open.length, 'položka', 'položky', 'položek') + ' k nákupu' : 'Seznam je prázdný';
+  $('#cart').innerHTML =
+    '<form class="addrow" id="cart-form"><label class="sr" for="cart-new">Přidat položku</label>' +
+      '<input id="cart-new" placeholder="Přidat položku" enterkeyhint="done" autocomplete="off">' +
+      '<button class="ib line" aria-label="Přidat">' + ico('plus') + '</button></form>' +
+    (S.cart.length ? '<div class="tools"><button class="link" id="cart-share">' + ico('share') + 'Sdílet</button>' +
+      (done.length ? '<button class="link" id="cart-clear-done">Smazat odškrtnuté</button>' : '') +
+      '<button class="link" id="cart-clear">Vyprázdnit</button></div>' : '') +
+    (open.length ? '<ul class="clist">' + open.map(([c, i]) => cartRow(c, i)).join('') + '</ul>'
+      : '<p class="empty"><b>Nic k nákupu</b>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně.</p>') +
+    (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(([c, i]) => cartRow(c, i)).join('') + '</ul>' : '');
 }
-function cartText() {
-  return 'Nákup — Kuchařka\n' + S.cart.filter(c => !c.done).map(c => '• ' + c.t).join('\n');
-}
-function navDot() {
-  const n = S.cart.filter(c => !c.done).length, d = $('#cart-dot');
+const cartText = () => 'Nákup – Kuchařka\n' + S.cart.filter(c => !c.done).map(c => '• ' + c.t).join('\n');
+function badge() {
+  const n = S.cart.filter(c => !c.done).length, d = $('#cart-badge');
   d.hidden = !n; d.textContent = n > 99 ? '99' : n;
 }
 
-/* ---------------- plán ---------------- */
+/* =================== plán =================== */
 function renderPlan() {
-  $('#plan-list').innerHTML = DAYS.map((d, i) => {
-    const id = S.plan[i], r = id && byId[id];
-    return '<button class="day" data-day="' + i + '"><span class="dn">' + DAYS_S[i] + '</span>' +
-      '<span class="dish' + (r ? '' : ' none') + '">' + (r ? esc(r.name) : 'Přidat recept') + '</span>' +
-      (r ? '<span class="del" data-dayclr="' + i + '">✕</span>' : '<span class="del">+</span>') + '</button>';
-  }).join('');
+  const any = Object.keys(S.plan).some(d => byId[S.plan[d]]);
+  $('#plan').innerHTML = '<ul class="days">' + DAYS.map((d, i) => {
+    const r = byId[S.plan[i]];
+    return '<li class="day"' + (r ? ' data-sec="' + r.sec + '"' : '') + '><button class="pick" data-day="' + i + '">' +
+      '<span class="dn disp">' + d + '</span>' +
+      (r ? '<span class="dish"><span class="ph"><img src="' + esc(photoOf(r)) + '" alt="" loading="lazy"></span><span>' + cz(r.name) + '<small>' + cz(r.time) + '</small></span></span>'
+         : '<span class="dish none">Přidat recept</span>') + '</button>' +
+      (r ? '<button class="ib" data-dayclr="' + i + '" aria-label="Odebrat ' + esc(r.name) + ' z plánu">' + ico('close') + '</button>' : '') + '</li>';
+  }).join('') + '</ul>' +
+  (any ? '<div class="tools"><button class="btn ink" id="plan-tocart">' + ico('bag') + 'Suroviny týdne na nákup</button>' +
+    '<button class="link" id="plan-clear">Vymazat plán</button></div>' : '');
 }
 
-/* ---------------- spíž ---------------- */
+/* =================== spíž =================== */
 function renderPantry() {
-  $('#pantry-lede').textContent = DATA.pantry.lede;
-  const row = (t, k) => '<div class="row' + (S.pantry[pantryKey(t)] ? ' done' : '') + '" data-pantry="' + esc(pantryKey(t)) + '">' +
-    '<span class="box">✓</span><span class="t">' + esc(t) + '</span></div>';
   const have = DATA.pantry.have, buy = DATA.pantry.buy;
+  const row = t => {
+    const [a, b] = t.split('—');
+    return '<li><button class="tick" data-pantry="' + esc(pantryKey(t)) + '" aria-pressed="' + pantryHas(t) + '"><span class="chk">' + ico('check') + '</span>' +
+      '<span class="t"><b>' + cz(a.trim()) + '</b>' + (b ? '<small>' + cz(b.trim()) + '</small>' : '') + '</span></button></li>';
+  };
   const n = buy.filter(pantryHas).length;
-  $('#pantry-list').innerHTML =
-    '<div class="panel"><h3>Asijský regál<span class="n">' + n + '/' + buy.length + ' doma</span></h3>' + buy.map(row).join('') + '</div>' +
-    '<div class="panel"><h3>Základ, který mívám doma</h3>' + have.map(row).join('') + '</div>';
+  $('#pantry-n').textContent = (n + have.filter(pantryHas).length) + ' z ' + (buy.length + have.length);
+  $('#pantry').innerHTML = '<p class="lede p-lede">' + cz(DATA.pantry.lede) + '</p>' +
+    '<h2 class="subh disp">Asijský regál<span>' + n + ' z ' + buy.length + ' doma</span></h2><ul class="clist">' + buy.map(row).join('') + '</ul>' +
+    '<h2 class="subh disp">Základ, který mívám doma</h2><ul class="clist">' + have.map(row).join('') + '</ul>';
 }
 
-/* ---------------- nápověda ---------------- */
-const GUIDE = [
-  ['⌕', 'Hledání', 'Píšeš do lupy nahoře. Hledá v názvech, popisech i v surovinách — a je jedno, jestli napíšeš „gochujang", „kimchi" nebo „krevety". Diakritiku řešit nemusíš.'],
-  ['◔', 'Filtry', 'Štítky pod hlavičkou: země, do 30 minut, snadné, oblíbené a „mám suroviny" (podle toho, co máš odškrtnuté ve Spíži). Dají se kombinovat, druhým klepnutím se vypnou.'],
-  ['⤳', 'Vyber za mě', 'Když nevíš, co vařit. Vytáhne náhodný recept z toho, co máš právě vyfiltrované.'],
-  ['×', 'Přepočet porcí', 'V každém receptu si nastavíš počet porcí — plus/minus, nebo klepni přímo na číslo a napiš ho. Všechna množství se okamžitě přepočítají, i zlomky (1¼ kg, ½ lžičky). Nastavení si recept pamatuje a přenese se i do nákupního seznamu.'],
-  ['✓', 'Odškrtávání surovin', 'Klepnutím na surovinu ji odškrtneš — hodí se při chystání ingrediencí. Zůstane odškrtnutá i po zavření aplikace.'],
-  ['▷', 'Vaření krok za krokem', 'Tlačítko dole v receptu. Jeden krok přes celou obrazovku velkým písmem, přejíždíš prstem doleva a doprava. Displej během vaření nezhasne. Na konci se recept zapíše do deníku.'],
-  ['⏱', 'Časovače z postupu', 'Každý čas v postupu („10–15 min", „2,5–3 hodiny") je tlačítko. Klepnutím spustíš odpočet, běží dál i když listuješ jinde, a na konci pípne a zavibruje. Časovačů může běžet víc najednou.'],
-  ['🛒', 'Nákupní seznam', 'V receptu „+ na nákup" — vybereš, co dokoupit (co máš ve spíži, se předem odškrtne). Množství jdou do seznamu už přepočítaná podle porcí. Seznam se dá poslat do Zpráv nebo zkopírovat.'],
-  ['▦', 'Plán týdne', 'Přiřaď recepty ke dnům. Jedním klepnutím pak hodíš suroviny celého týdne do nákupu.'],
-  ['⌂', 'Spíž', 'Odškrtni, co máš doma. Podle toho pak recept ukáže „chybí ve spíži" a funguje filtr „mám suroviny". Základní suroviny jsou zaškrtnuté rovnou.'],
-  ['♥', 'Oblíbené a deník', 'Srdíčko na fotce. U receptu navíc hvězdičky, poznámka („příště míň chilli") a počítadlo, kolikrát a kdy jsi ho vařil.'],
-  ['◎', 'Vlastní fotky', 'Ikona fotoaparátu v receptu — nahradíš ilustrační fotku svojí. Uloží se v telefonu.'],
-  ['↓', 'Offline', 'V Nastavení stáhneš fotky do telefonu a kuchařka pak funguje bez signálu — na chatě i v obchodě.'],
-  ['☾', 'Vzhled a zálohy', 'Světlý/tmavý režim podle systému nebo natvrdo. Všechna tvoje data (oblíbené, poznámky, fotky, nákup) si můžeš zálohovat do jednoho JSON souboru a obnovit na jiném telefonu.'],
-  ['⌾', 'Soukromí', 'Nic se nikam neodesílá. Všechno zůstává jen v tomhle telefonu.']
-];
-function infoSheet() {
-  sheet('Co aplikace umí', GUIDE.map(g =>
-    '<div class="item guide"><span><b>' + esc(g[1]) + '</b>' +
-    '<span class="sub">' + esc(g[2]) + '</span></span></div>').join('') +
-    '<div style="padding:14px 20px 0"><button class="btn" data-close>Jasně</button></div>');
+/* =================== nastavení =================== */
+function renderSettings() {
+  const ids = Object.keys(S.cooked).filter(k => S.cooked[k] && S.cooked[k].n);
+  const total = ids.reduce((a, k) => a + S.cooked[k].n, 0);
+  const favs = Object.keys(S.fav).filter(k => S.fav[k]).length;
+  const th = S.prefs.theme;
+  $('#settings').innerHTML =
+    '<header class="s-head"><button class="ib line" data-setclose aria-label="Zpět">' + ico('back') + '</button><h1 class="disp" id="h-set">Nastavení</h1></header>' +
+    '<dl class="stats"><div><dt>uvařeno</dt><dd class="disp">' + total + '×</dd></div><div><dt>různých receptů</dt><dd class="disp">' + ids.length + '</dd></div>' +
+      '<div><dt>oblíbených</dt><dd class="disp">' + favs + '</dd></div></dl>' +
+    '<h2 class="subh disp">Vzhled</h2>' +
+    '<div class="seg" role="radiogroup" aria-label="Vzhled">' + [['auto','Podle systému'],['light','Světlý'],['dark','Tmavý']].map(([k, l]) =>
+      '<button role="radio" data-themeset="' + k + '" aria-checked="' + (th === k) + '">' + l + '</button>').join('') + '</div>' +
+    '<ul class="opts">' +
+      '<li><button class="opt" role="switch" id="set-wake" aria-checked="' + !!S.prefs.wake + '"><span class="t">Nechat displej svítit při vaření</span><span class="sw"></span></button></li>' +
+      '<li><button class="opt" id="set-offline"><span class="t">Fotky pro offline<small id="offline-v">Zjišťuji…</small></span>' + ico('next') + '</button></li></ul>' +
+    '<h2 class="subh disp">Moje data</h2><ul class="opts">' +
+      '<li><button class="opt" id="set-export"><span class="t">Zálohovat do souboru<small>Oblíbené, deník, nákup, plán, spíž i vlastní fotky</small></span>' + ico('next') + '</button></li>' +
+      '<li><button class="opt" id="set-import"><span class="t">Obnovit ze zálohy</span>' + ico('next') + '</button></li>' +
+      '<li><button class="opt danger" id="set-reset"><span class="t">Smazat všechna moje data</span>' + ico('trash') + '</button></li></ul>' +
+    '<h2 class="subh disp">Pomoc</h2><ul class="opts">' +
+      '<li><button class="opt" id="set-info"><span class="t">Co aplikace umí</span>' + ico('next') + '</button></li>' +
+      '<li><button class="opt" id="set-install"><span class="t">Přidat na plochu iPhonu</span>' + ico('next') + '</button></li></ul>' +
+    '<p class="small s-foot">Všechno zůstává jen v tomhle telefonu. Nic se nikam neodesílá.</p>';
+  offlineStatus();
 }
-
-/* ---------------- sheet ---------------- */
-function sheet(title, html) {
-  $('#sheet-box').innerHTML = '<div class="grab"></div><h3>' + esc(title) + '</h3>' + html;
-  $('#sheet').classList.add('on');
+function imgUrls() {
+  return R.filter(r => r.img).map(r => r.img).concat((DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
 }
-function closeSheet() { $('#sheet').classList.remove('on'); }
-
-/* ---------------- navigace ---------------- */
-function go(tab) {
-  $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + tab));
-  $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.go === tab));
-  window.scrollTo(0, 0);
-  if (tab === 'cart') renderCart();
-  if (tab === 'plan') renderPlan();
-  if (tab === 'pantry') renderPantry();
-  if (tab === 'set') renderStats();
+async function offlineStatus() {
+  const el = $('#offline-v'); if (!el) return;
+  if (!('caches' in window)) { el.textContent = 'Tenhle prohlížeč offline neumí'; return; }
+  const urls = imgUrls();
+  let n = 0;
+  for (const u of urls) if (await caches.match(u)) n++;
+  el.textContent = n >= urls.length ? 'Všech ' + urls.length + ' fotek je v telefonu' : n + ' z ' + urls.length + ' fotek v telefonu · klepni pro stažení';
 }
+async function downloadPhotos() {
+  if (!('caches' in window)) return toast('Tenhle prohlížeč to neumí');
+  const urls = imgUrls(), c = await caches.open('kucharka-img-v1'), el = $('#offline-v');
+  let n = 0;
+  for (const u of urls) {
+    if (!(await caches.match(u))) { try { await c.add(u); } catch (e) {} }
+    n++; if (el) el.textContent = 'Stahuji… ' + Math.round(n / urls.length * 100) + ' %';
+  }
+  offlineStatus(); toast('Fotky jsou v telefonu');
+}
+function openSettings() { pushLayer('settings'); renderSettings(); $('#settings').hidden = false; $('#settings').scrollTop = 0; syncOverlay(); }
+function hideSettings() { $('#settings').hidden = true; syncOverlay(); }
 
-/* ---------------- nastavení ---------------- */
 function applyTheme() {
   const t = S.prefs.theme;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#theme-v').textContent = t === 'auto' ? 'Podle systému' : t === 'dark' ? 'Tmavý' : 'Světlý';
-  $('#wake-v').textContent = S.prefs.wake ? 'Zapnuto' : 'Vypnuto';
-}
-function renderStats() {
-  const ids = Object.keys(S.cooked).filter(k => S.cooked[k].n);
-  const total = ids.reduce((a, k) => a + S.cooked[k].n, 0);
-  $('#stats').innerHTML =
-    '<div><span class="big">' + total + '</span><span class="lb">UVAŘENO</span></div>' +
-    '<div><span class="big">' + ids.length + '</span><span class="lb">RECEPTŮ</span></div>' +
-    '<div><span class="big">' + Object.keys(S.fav).filter(k => S.fav[k]).length + '</span><span class="lb">OBLÍBENÝCH</span></div>';
-}
-async function exportData() {
-  const photos = await IDB.all();
-  const blob = new Blob([JSON.stringify({v: 1, state: S, photos: photos}, null, 0)], {type: 'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'kucharka-zaloha-' + new Date().toISOString().slice(0, 10) + '.json';
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Záloha stažena');
+  $('meta[name=theme-color]').content = dark ? '#12110F' : '#F6F4EF';
 }
 
-/* ---------------- fotky ---------------- */
-async function savePhoto(id, url) {
-  PHOTOS[id] = url;
-  await IDB.put(id, url);
-  if (IDB.dead) { /* bez IndexedDB fotka vydrží jen do zavření */ }
+/* =================== zálohy =================== */
+async function exportData() {
+  saveNow();
+  const photos = await IDB.all();
+  const blob = new Blob([JSON.stringify({v: 2, app: 'kucharka', date: new Date().toISOString(), state: S, photos: photos})], {type: 'application/json'});
+  const name = 'kucharka-zaloha-' + new Date().toISOString().slice(0, 10) + '.json';
+  try {
+    const file = new File([blob], name, {type: 'application/json'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'Záloha kuchařky'}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Záloha uložena');
 }
+function importData() {
+  const i = $('#backup-in'); i.value = '';
+  i.onchange = () => {
+    const f = i.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const d = JSON.parse(fr.result);
+        if (!d || !d.state || typeof d.state !== 'object') throw 0;
+        S = migrate(d.state); saveNow();
+        if (d.photos) Object.keys(d.photos).forEach(k => { PHOTOS[k] = d.photos[k]; IDB.put(k, d.photos[k]); });
+        applyTheme(); renderAll(); renderSettings(); toast('Záloha obnovena');
+      } catch (e) { toast('Soubor se nepodařilo přečíst'); }
+    };
+    fr.readAsText(f);
+  };
+  i.click();
+}
+
+/* =================== fotky =================== */
 function pickPhoto(id) {
   const inp = $('#photo-in');
   inp.value = '';
@@ -593,8 +766,9 @@ function pickPhoto(id) {
         cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
         cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
         const url = cv.toDataURL('image/jpeg', .82);
-        savePhoto(id, url);
-        if (curDetail === id) openDetail(id);
+        PHOTOS[id] = url; IDB.put(id, url);
+        const di = $('#d-img'); if (di && curDetail === id) di.src = url;
+        $$('img[data-vt="' + id + '"]').forEach(x => x.src = url);
         toast('Fotka uložena');
       };
       im.src = fr.result;
@@ -604,310 +778,286 @@ function pickPhoto(id) {
   inp.click();
 }
 
-/* ---------------- události ---------------- */
-document.addEventListener('click', e => {
-  const t = e.target;
-  const hit = sel => t.closest(sel);
+/* =================== spodní listy =================== */
+function sheet(title, html) {
+  const box = $('#sheet-box');
+  box.innerHTML = '<div class="grab"></div><h2 class="disp" id="sheet-h">' + esc(title) + '</h2>' + html;
+  if (!$('#sheet').classList.contains('on')) pushLayer('sheet');
+  $('#sheet').classList.add('on');
+  box.scrollTop = 0;
+  setTimeout(() => { const f = box.querySelector('input:not([type=checkbox]),button:not(.grab)'); if (f && f.tagName === 'INPUT') return; box.focus && box.setAttribute('tabindex', '-1'); box.focus({preventScroll: true}); }, 50);
+}
+function hideSheet() { $('#sheet').classList.remove('on'); $('#sheet-box').innerHTML = ''; }
+const closeSheet = () => closeLayer('sheet');
 
-  /* karta / detail */
+function addCartSheet(id) {
+  const r = byId[id], ratio = ratioOf(r);
+  const rows = r.ing.map((t, i) => {
+    if (isHead(t)) return '';
+    const owned = ownedLine(t);
+    return '<label class="opt"><input type="checkbox" data-ci="' + i + '"' + (owned ? '' : ' checked') + '>' +
+      '<span class="t">' + ingHTML(t, ratio) + (owned ? '<small>máš ve spíži</small>' : '') + '</span></label>';
+  }).join('');
+  sheet('Na nákup', '<p class="sh-lede small">' + cz(r.name) + (baseServ(r) ? ' · ' + servOf(r) + ' ' + plural(servOf(r), 'porce', 'porce', 'porcí') : '') + '</p>' + rows +
+    '<div class="foot" data-sec="' + r.sec + '"><button class="btn wide" id="do-addcart">Přidat vybrané</button></div>');
+  $('#do-addcart').onclick = () => {
+    const picks = $$('#sheet-box [data-ci]').filter(c => c.checked).map(c => scaleText(r.ing[+c.dataset.ci], ratio));
+    closeSheet();
+    if (!picks.length) return;
+    cartAdd(picks, r.name);
+    toast(picks.length + ' ' + plural(picks.length, 'položka', 'položky', 'položek') + ' na nákupu');
+  };
+}
+function planSheet(id) {
+  sheet('Zařadit do týdne', DAYS.map((d, i) => {
+    const cur = byId[S.plan[i]];
+    return '<button class="opt" data-setday="' + i + '"><span class="t">' + d + (cur ? '<small>teď: ' + cz(cur.name) + '</small>' : '') + '</span>' + ico('plus') + '</button>';
+  }).join(''));
+  $$('#sheet-box [data-setday]').forEach(b => b.onclick = () => {
+    S.plan[b.dataset.setday] = id; save(); closeSheet(); toast(DAYS[b.dataset.setday] + ': ' + byId[id].name);
+  });
+}
+function dayPicker(day) {
+  sheet(DAYS[day], '<div class="sh-search">' + ico('search') + '<input id="pick-q" placeholder="Hledat recept" aria-label="Hledat recept" autocomplete="off"></div><div id="pick-list"></div>');
+  const draw = q => {
+    const nq = norm(q || '');
+    $('#pick-list').innerHTML = R.filter(r => !nq || norm(r.name + ' ' + r.sub).indexOf(nq) >= 0)
+      .map(r => '<button class="opt pickr" data-pick="' + r.id + '" data-sec="' + r.sec + '"><span class="ph"><img src="' + esc(photoOf(r)) + '" alt="" loading="lazy"></span>' +
+        '<span class="t"><b class="disp">' + cz(r.name) + '</b><small>' + SEC[r.sec].name + ' · ' + cz(r.time) + '</small></span></button>').join('');
+  };
+  draw('');
+  $('#pick-q').oninput = e => draw(e.target.value);
+  $('#pick-list').onclick = e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    S.plan[day] = b.dataset.pick; save(); closeSheet(); renderPlan();
+  };
+}
+function cookIngsSheet() {
+  const r = byId[curCook];
+  sheet('Suroviny', '<ul class="ings in-sheet" id="d-ings" data-sec="' + r.sec + '">' + ingRows(r) + '</ul>');
+}
+
+const GUIDE = [
+  ['Hledání a filtry', 'Lupa nahoře hledá v názvech, popisech i surovinách, diakritiku psát nemusíš. Pod hlavičkou vybereš kuchyni a filtry (do 30 minut, snadné, oblíbené, mám doma).'],
+  ['Přepočet porcí', 'V receptu nastavíš počet porcí a všechna množství se přepočítají, i na nákupním seznamu.'],
+  ['Vaření krok za krokem', 'Jeden krok přes celou obrazovku. Klepni vpravo pro další krok, vlevo pro předchozí, nebo přejeď prstem. Displej nezhasne a appka si pamatuje, kde jsi skončil.'],
+  ['Časovače', 'Každý čas v postupu je tlačítko. Odpočet běží i po zhasnutí displeje a ukáže se dole na každé obrazovce.'],
+  ['Nákup, plán a spíž', 'Suroviny z receptu přidáš na nákup jedním klepnutím, co máš ve spíži, se předem odškrtne. Plán přiřadí recepty ke dnům v týdnu.'],
+  ['Deník a vlastní fotky', 'U receptu si zapíšeš poznámku, hodnocení a kolikrát jsi ho vařil. Ilustrační fotku můžeš nahradit svou.'],
+  ['Offline a zálohy', 'Po prvním otevření funguje kuchařka i bez signálu. V nastavení si data zálohuješ do souboru a obnovíš na jiném telefonu.']
+];
+function infoSheet() {
+  sheet('Co aplikace umí', '<dl class="guide">' + GUIDE.map(g => '<dt class="disp">' + cz(g[0]) + '</dt><dd>' + cz(g[1]) + '</dd>').join('') + '</dl>' +
+    '<div class="foot"><button class="btn ink wide" data-close>Rozumím</button></div>');
+}
+
+/* =================== navigace =================== */
+let tab = 'home';
+function go(t) {
+  tab = t;
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
+  $$('#tabbar button').forEach(b => { if (b.dataset.go === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  window.scrollTo(0, 0);
+  if (t === 'cart') renderCart();
+  if (t === 'plan') renderPlan();
+  if (t === 'pantry') renderPantry();
+  if (t === 'home') renderHome();
+}
+function renderAll() { renderHome(); renderCart(); renderPlan(); renderPantry(); badge(); renderTimers(); }
+
+/* =================== události =================== */
+document.addEventListener('click', e => {
+  const t = e.target, hit = s => t.closest(s);
+
+  /* časovače */
+  const tm = hit('[data-timer]');
+  if (tm) {
+    const rid = curCook || curDetail, r = byId[rid];
+    addTimer(+tm.dataset.timer, r ? r.name : 'Časovač', rid, +tm.dataset.step);
+    return;
+  }
+  const ts = hit('[data-tstop]');
+  if (ts) { S.timers = S.timers.filter(x => x.id !== ts.dataset.tstop); save(); renderTimers(); return; }
+
+  /* oblíbené (karta i detail) */
   const fav = hit('[data-fav]');
   if (fav) {
-    e.stopPropagation(); e.preventDefault();
+    e.preventDefault();
     const id = fav.dataset.fav;
     S.fav[id] = !S.fav[id]; if (!S.fav[id]) delete S.fav[id];
-    save();
-    if (curDetail === id) openDetail(id); else renderHome();
+    save(); refreshFavs(id);
+    if (filters.fav && !curDetail) renderHome();
     return;
   }
   const open = hit('[data-open]');
-  if (open) { openDetail(open.dataset.open); return; }
-  if (hit('[data-back]')) { closeDetail(); return; }
+  if (open) { e.preventDefault(); openDetail(open.dataset.open, $('img', open)); return; }
+  if (hit('[data-back]')) { closeLayer('detail'); return; }
 
-  const serv = hit('[data-serv]');
-  if (serv) {
+  /* detail */
+  const sv = hit('[data-serv]');
+  if (sv && curDetail) {
     const r = byId[curDetail];
-    S.serv[r.id] = Math.max(1, Math.min(50, servOf(r) + (+serv.dataset.serv)));
-    save(); openDetail(r.id); return;
-  }
-  if (hit('[data-servset]') && curDetail) {
-    const r = byId[curDetail];
-    const v = prompt('Kolik porcí chceš vařit?', String(servOf(r)));
-    if (v !== null) {
-      const n = Math.max(1, Math.min(50, parseInt(String(v).replace(',', '.'), 10) || 0));
-      if (n) { S.serv[r.id] = n; save(); openDetail(r.id); }
-    }
-    return;
+    S.serv[r.id] = Math.max(1, Math.min(50, servOf(r) + (+sv.dataset.serv)));
+    if (S.serv[r.id] === baseServ(r)) delete S.serv[r.id];
+    save(); refreshIngs(); return;
   }
   const ing = hit('[data-ing]');
-  if (ing && curDetail) {
-    const i = ing.dataset.ing, m = S.ingdone[curDetail] = S.ingdone[curDetail] || {};
+  if (ing) {
+    const rid = curCook || curDetail; if (!rid) return;
+    const i = ing.dataset.ing, m = S.ingdone[rid] = S.ingdone[rid] || {};
     m[i] = !m[i]; if (!m[i]) delete m[i];
-    save(); ing.classList.toggle('done'); return;
+    if (!Object.keys(m).length) delete S.ingdone[rid];
+    save(); ing.setAttribute('aria-pressed', !!m[i]);
+    if (curDetail === rid) $('#d-note').innerHTML = servNote(byId[rid]);
+    return;
   }
-  const addc = hit('[data-addcart]');
-  if (addc) { addCartSheet(addc.dataset.addcart); return; }
+  if (hit('[data-ingreset]') && curDetail) { delete S.ingdone[curDetail]; save(); refreshIngs(); return; }
+  const ac = hit('[data-addcart]'); if (ac) { addCartSheet(ac.dataset.addcart); return; }
   const rate = hit('[data-rate]');
   if (rate && curDetail) {
     const c = S.cooked[curDetail] = S.cooked[curDetail] || {n: 0};
     c.rate = c.rate === +rate.dataset.rate ? 0 : +rate.dataset.rate;
-    save(); openDetail(curDetail); return;
+    save(); refreshJournal(); return;
   }
   const ck = hit('[data-cooked]');
   if (ck) {
     const c = S.cooked[ck.dataset.cooked] = S.cooked[ck.dataset.cooked] || {n: 0};
     c.n = (c.n || 0) + 1; c.last = new Date().toLocaleDateString('cs-CZ');
-    save(); openDetail(ck.dataset.cooked); toast('Zapsáno do deníku'); return;
+    save(); refreshJournal(); toast('Zapsáno do deníku'); return;
   }
-  const ph = hit('[data-photo]');
-  if (ph) { pickPhoto(ph.dataset.photo); return; }
-  const pl = hit('[data-plan]');
-  if (pl) { planSheet(pl.dataset.plan); return; }
-  const co = hit('[data-cook]');
-  if (co) { openCook(co.dataset.cook); return; }
+  const ph = hit('[data-photo]'); if (ph) { pickPhoto(ph.dataset.photo); return; }
+  const pl = hit('[data-plan]'); if (pl) { planSheet(pl.dataset.plan); return; }
+  const co = hit('[data-cook]'); if (co) { openCook(co.dataset.cook); return; }
 
   /* vaření */
-  if (hit('[data-cookclose]')) { closeCook(); return; }
-  const cg = hit('[data-cookgo]');
-  if (cg) {
-    const r = byId[curCook];
-    cookStep = Math.max(0, Math.min(r.steps.length - 1, cookStep + (+cg.dataset.cookgo)));
-    renderCook(); return;
-  }
-  if (hit('[data-cookings]')) {
-    const r = byId[curCook];
-    sheet('Suroviny — ' + r.name, '<div style="padding:0 20px 8px">' + ingList(r) + '</div>');
-    return;
-  }
+  if (hit('[data-cookclose]')) { closeLayer('cook'); return; }
+  const cg = hit('[data-cookgo]'); if (cg) { setStep(cookStep + (+cg.dataset.cookgo)); return; }
+  if (hit('[data-cookings]')) { cookIngsSheet(); return; }
   const cd = hit('[data-cookdone]');
   if (cd) {
-    const c = S.cooked[cd.dataset.cookdone] = S.cooked[cd.dataset.cookdone] || {n: 0};
+    const id = cd.dataset.cookdone, c = S.cooked[id] = S.cooked[id] || {n: 0};
     c.n = (c.n || 0) + 1; c.last = new Date().toLocaleDateString('cs-CZ');
-    save(); closeCook();
-    if (curDetail) openDetail(curDetail);
-    toast('Dobrou chuť! Zapsáno do deníku'); return;
+    delete S.cookStep[id]; save();
+    closeLayer('cook');
+    if (curDetail === id) refreshJournal();
+    toast('Dobrou chuť. Zapsáno do deníku'); return;
   }
 
   /* nákup */
   const cr = hit('[data-cart]');
-  if (cr && !hit('[data-cartdel]')) {
-    const k = cr.dataset.cart, it = S.cart.find(c => c.t === k);
-    if (it) { it.done = !it.done; save(); renderCart(); navDot(); }
-    return;
-  }
+  if (cr) { const it = S.cart[+cr.dataset.cart]; if (it) { it.done = !it.done; save(); renderCart(); badge(); } return; }
   const cdl = hit('[data-cartdel]');
-  if (cdl) { S.cart = S.cart.filter(c => c.t !== cdl.dataset.cartdel); save(); renderCart(); navDot(); return; }
+  if (cdl) { S.cart.splice(+cdl.dataset.cartdel, 1); save(); renderCart(); badge(); return; }
+  if (hit('#cart-share')) { shareCart(); return; }
+  if (hit('#cart-clear-done')) { S.cart = S.cart.filter(c => !c.done); save(); renderCart(); badge(); return; }
+  if (hit('#cart-clear')) { if (confirm('Vyprázdnit celý nákupní seznam?')) { S.cart = []; save(); renderCart(); badge(); } return; }
 
   /* plán */
-  const dclr = hit('[data-dayclr]');
-  if (dclr) { e.stopPropagation(); delete S.plan[dclr.dataset.dayclr]; save(); renderPlan(); return; }
-  const day = hit('[data-day]');
-  if (day) { dayPicker(+day.dataset.day); return; }
+  const dclr = hit('[data-dayclr]'); if (dclr) { delete S.plan[dclr.dataset.dayclr]; save(); renderPlan(); return; }
+  const day = hit('[data-day]'); if (day) { dayPicker(+day.dataset.day); return; }
+  if (hit('#plan-tocart')) { planToCart(); return; }
+  if (hit('#plan-clear')) { if (confirm('Vymazat celý plán?')) { S.plan = {}; save(); renderPlan(); } return; }
 
   /* spíž */
   const pn = hit('[data-pantry]');
-  if (pn) {
-    const k = pn.dataset.pantry;
-    S.pantry[k] = !S.pantry[k]; if (!S.pantry[k]) delete S.pantry[k];
-    save(); renderPantry(); return;
+  if (pn) { const k = pn.dataset.pantry; S.pantry[k] = !S.pantry[k]; if (!S.pantry[k]) delete S.pantry[k]; save(); renderPantry(); return; }
+
+  /* domů */
+  const ix = hit('[data-idx]');
+  if (ix) { filters.sec = ix.dataset.idx || null; renderHome(); scrollFeed(); return; }
+  const fl = hit('[data-f]'); if (fl) { filters[fl.dataset.f] = !filters[fl.dataset.f]; renderHome(); return; }
+  if (hit('#lucky')) { const l = list(); if (!l.length) return toast('Nic k výběru'); openDetail(l[Math.floor(Math.random() * l.length)].id); return; }
+
+  /* nastavení */
+  if (hit('#btn-settings')) { openSettings(); return; }
+  if (hit('[data-setclose]')) { closeLayer('settings'); return; }
+  const th = hit('[data-themeset]'); if (th) { S.prefs.theme = th.dataset.themeset; save(); applyTheme(); renderSettings(); return; }
+  if (hit('#set-wake')) { S.prefs.wake = !S.prefs.wake; save(); renderSettings(); return; }
+  if (hit('#set-offline')) { downloadPhotos(); return; }
+  if (hit('#set-export')) { exportData(); return; }
+  if (hit('#set-import')) { importData(); return; }
+  if (hit('#set-reset')) {
+    if (!confirm('Smazat oblíbené, deník, nákup, plán, spíž i vlastní fotky? Nejde to vrátit.')) return;
+    localStorage.removeItem(KEY); S = load();
+    DATA.pantry.have.forEach(i => { S.pantry[pantryKey(i)] = true; }); S.prefs.pantryInit = true; S.prefs.seenGuide = true; saveNow();
+    Object.keys(PHOTOS).forEach(k => IDB.del(k)); PHOTOS = {};
+    applyTheme(); renderAll(); renderSettings(); toast('Hotovo, čistý stůl'); return;
+  }
+  if (hit('#set-info')) { infoSheet(); return; }
+  if (hit('#set-install')) {
+    sheet('Přidat na plochu', '<ol class="howto"><li>Otevři tuhle stránku v Safari.</li><li>Klepni na ikonu sdílení (čtvereček se šipkou).</li>' +
+      '<li>Vyber <b>Přidat na plochu</b> a potvrď.</li></ol><p class="sh-lede">Aplikace se pak spouští na celou obrazovku a funguje i bez internetu.</p>');
+    return;
   }
 
-  /* sheet */
+  /* list a navigace */
   if (hit('[data-close]')) { closeSheet(); return; }
-
-  /* nav */
-  const nb = hit('#nav button');
-  if (nb) { go(nb.dataset.go); return; }
+  const nb = hit('#tabbar button'); if (nb) { go(nb.dataset.go); return; }
 });
 
-/* ---------- sheety: nákup, plán ---------- */
-function addCartSheet(id) {
-  const r = byId[id], ratio = ratioOf(r);
-  const rows = r.ing.map((t, i) => {
-    const txt = t.replace(/<[^>]*>/g, '');
-    const owned = ownedLine(txt);
-    return '<label class="item"><input type="checkbox" data-ci="' + i + '"' + (owned ? '' : ' checked') + '>' +
-      '<span>' + scaleIng(txt, ratio) + (owned ? '<span class="sub">máš ve spíži</span>' : '') + '</span></label>';
-  }).join('');
-  sheet('Přidat na nákup', rows +
-    '<div style="padding:14px 20px 0"><button class="btn" id="do-addcart" style="--accent:var(--' + r.sec + ')">Přidat vybrané</button></div>');
-  $('#do-addcart').onclick = () => {
-    const picks = $$('#sheet-box [data-ci]').filter(c => c.checked).map(c => scaleText(r.ing[+c.dataset.ci], ratio));
-    if (!picks.length) { closeSheet(); return; }
-    cartAdd(picks, r.name); closeSheet(); toast(picks.length + ' položek na nákupu');
-  };
+function scrollFeed() {
+  const top = $('#idx').getBoundingClientRect().top + scrollY - 8;
+  if (scrollY > top) window.scrollTo({top: top, behavior: reduced() ? 'auto' : 'smooth'});
 }
-function planSheet(id) {
-  sheet('Zařadit do týdne', DAYS.map((d, i) =>
-    '<button class="item" data-setday="' + i + '"><span class="em">' + DAYS_S[i] + '</span><span>' + d +
-    (S.plan[i] ? '<span class="sub">teď: ' + esc(byId[S.plan[i]] ? byId[S.plan[i]].name : '') + '</span>' : '') + '</span></button>').join(''));
-  $$('#sheet-box [data-setday]').forEach(b => b.onclick = () => {
-    S.plan[b.dataset.setday] = id; save(); closeSheet(); toast(DAYS[b.dataset.setday] + ' — ' + byId[id].name);
+async function shareCart() {
+  const txt = cartText();
+  if (navigator.share) { try { await navigator.share({title: 'Nákup', text: txt}); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(txt); toast('Zkopírováno do schránky'); } catch (e) { toast('Sdílení tu nejde'); }
+}
+function planToCart() {
+  let n = 0;
+  Object.keys(S.plan).forEach(d => {
+    const r = byId[S.plan[d]]; if (!r) return;
+    const items = r.ing.filter(t => !isHead(t) && !ownedLine(t)).map(t => scaleText(t, ratioOf(r)));
+    cartAdd(items, r.name); n += items.length;
   });
-}
-function dayPicker(day) {
-  sheet(DAYS[day], '<div style="padding:0 20px 10px"><div class="search"><input id="pick-q" placeholder="Hledat recept…"></div></div><div id="pick-list"></div>');
-  const draw = q => {
-    const nq = norm(q || '');
-    $('#pick-list').innerHTML = R.filter(r => !nq || norm(r.name + ' ' + r.sub).indexOf(nq) >= 0).slice(0, 60)
-      .map(r => '<button class="item" data-pick="' + r.id + '"><span class="em">•</span><span>' + esc(r.name) +
-        '<span class="sub">' + esc(SEC[r.sec].name + ' · ' + r.time) + '</span></span></button>').join('');
-    $$('#pick-list [data-pick]').forEach(b => b.onclick = () => {
-      S.plan[day] = b.dataset.pick; save(); closeSheet(); renderPlan();
-    });
-  };
-  draw('');
-  $('#pick-q').oninput = e => draw(e.target.value);
+  toast(n ? n + ' ' + plural(n, 'položka', 'položky', 'položek') + ' na nákupu (bez toho, co máš ve spíži)' : 'Plán je prázdný');
 }
 
-/* ---------------- start ---------------- */
-function fatal(msg) {
-  document.getElementById('cards').innerHTML =
-    '<div class="empty"><b>Aplikace se nespustila</b>' + esc(msg) + '</div>';
-}
+/* =================== start =================== */
+function fatal(msg) { $('#feed').innerHTML = '<p class="empty"><b>Aplikace se nespustila</b>' + esc(msg) + '</p>'; }
 async function boot() {
-  try {
-    DATA = window.__DATA__ || await (await fetch('data.json')).json();
-  } catch (e) {
-    return fatal('Nepodařilo se načíst recepty. Otevři soubor v Safari, ne v náhledu.');
-  }
+  try { DATA = await (await fetch('data.json')).json(); }
+  catch (e) { return fatal('Nepodařilo se načíst recepty. Zavři aplikaci a otevři ji znovu.'); }
   R = DATA.recipes; R.forEach(r => byId[r.id] = r);
   PANTRY = DATA.pantry.buy.concat(DATA.pantry.have);
-  if (!S.prefs.pantryInit) {
-    DATA.pantry.have.forEach(i => { S.pantry[pantryKey(i)] = true; });
-    S.prefs.pantryInit = true; save();
-  }
+  if (!S.prefs.pantryInit) { DATA.pantry.have.forEach(i => { S.pantry[pantryKey(i)] = true; }); S.prefs.pantryInit = true; }
+  save();
   try { PHOTOS = await IDB.all(); } catch (e) { PHOTOS = {}; }
   try { clearTimeout(window.__BOOT_TIMER__); } catch (e) {}
-  applyTheme(); renderHome(); navDot(); renderCart();
-  if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(infoSheet, 600); }
+  S.timers.forEach(t => { if (!t.done && leftOf(t) === 0) t.done = true; });
+  applyTheme(); renderAll(); runTick();
+  if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(infoSheet, 700); }
 
   /* hledání */
   $('#btn-search').onclick = () => {
-    const b = $('#searchbar'); b.hidden = !b.hidden;
-    $('#btn-search').classList.toggle('on', !b.hidden);
-    if (!b.hidden) $('#q').focus(); else { $('#q').value = ''; filters.q = ''; renderHome(); }
+    const b = $('#searchbar'), open = b.hidden;
+    b.hidden = !open; $('#btn-search').setAttribute('aria-expanded', open);
+    if (open) $('#q').focus(); else { $('#q').value = ''; filters.q = ''; $('#q-clear').hidden = true; renderHome(); }
   };
-  $('#q').oninput = e => { filters.q = e.target.value; renderHome(); };
-  $('#q-clear').onclick = () => { $('#q').value = ''; filters.q = ''; renderHome(); $('#q').focus(); };
-  $('#btn-settings').onclick = () => go('set');
-  $('#btn-info').onclick = infoSheet;
-  $('#set-info2').onclick = infoSheet;
-  $('#lucky').onclick = () => {
-    const l = list(); if (!l.length) return toast('Nic k výběru');
-    openDetail(l[Math.floor(Math.random() * l.length)].id);
-  };
-  $('#chips').addEventListener('click', e => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    if (b.dataset.sec) filters.sec = filters.sec === b.dataset.sec ? null : b.dataset.sec;
-    else filters[b.dataset.f] = !filters[b.dataset.f];
-    renderHome();
+  $('#q').oninput = e => { filters.q = e.target.value; $('#q-clear').hidden = !filters.q; renderHome(); };
+  $('#q-clear').onclick = () => { $('#q').value = ''; filters.q = ''; $('#q-clear').hidden = true; renderHome(); $('#q').focus(); };
+
+  /* nákup: přidání položky */
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'cart-form') return;
+    e.preventDefault();
+    const i = $('#cart-new'); const v = i.value.trim(); if (!v) return;
+    cartAdd([v], ''); setTimeout(() => { const n = $('#cart-new'); if (n) n.focus(); }, 30);
   });
-
-  /* nákup */
-  $('#cart-list').addEventListener('keydown', e => {
-    if (e.target.id === 'cart-new' && e.key === 'Enter') addNew();
-  });
-  $('#cart-list').addEventListener('click', e => { if (e.target.id === 'cart-add') addNew(); });
-  function addNew() {
-    const i = $('#cart-new'); if (!i || !i.value.trim()) return;
-    cartAdd([i.value.trim()], ''); i.value = ''; setTimeout(() => $('#cart-new').focus(), 30);
-  }
-  $('#cart-share').onclick = async () => {
-    const txt = cartText();
-    if (navigator.share) { try { await navigator.share({title: 'Nákup', text: txt}); return; } catch (e) { return; } }
-    try { await navigator.clipboard.writeText(txt); toast('Zkopírováno do schránky'); } catch (e) { toast('Sdílení tu nejde'); }
-  };
-  $('#cart-clear-done').onclick = () => { S.cart = S.cart.filter(c => !c.done); save(); renderCart(); navDot(); };
-  $('#cart-clear').onclick = () => { if (confirm('Vyprázdnit celý nákupní seznam?')) { S.cart = []; save(); renderCart(); navDot(); } };
-
-  /* plán */
-  $('#plan-tocart').onclick = () => {
-    let n = 0;
-    Object.keys(S.plan).forEach(d => {
-      const r = byId[S.plan[d]]; if (!r) return;
-      const items = r.ing.filter(t => !/^[A-ZÁ-Ž][^:]{2,28}:$/.test(t.trim())).map(t => scaleText(t, ratioOf(r)));
-      cartAdd(items, r.name); n += items.length;
-    });
-    toast(n ? n + ' položek na nákupu' : 'Plán je prázdný');
-  };
-  $('#plan-clear').onclick = () => { S.plan = {}; save(); renderPlan(); };
-
-  /* nastavení */
-  $('#set-theme').onclick = () => {
-    const o = ['auto', 'light', 'dark'];
-    S.prefs.theme = o[(o.indexOf(S.prefs.theme) + 1) % 3]; save(); applyTheme();
-  };
-  $('#set-wake').onclick = () => { S.prefs.wake = !S.prefs.wake; save(); applyTheme(); };
-  $('#set-offline').onclick = async () => {
-    if (window.__IMG__) return toast('Fotky jsou už součástí souboru');
-    if (!('caches' in window)) return toast('Tenhle prohlížeč to neumí');
-    const urls = R.filter(r => r.img).map(r => r.img)
-      .concat((DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
-    const c = await caches.open('kucharka-img-v1');
-    let n = 0;
-    $('#offline-v').textContent = '0 %';
-    for (const u of urls) {
-      try { await c.add(u); } catch (e) {}
-      n++; $('#offline-v').textContent = Math.round(n / urls.length * 100) + ' %';
-    }
-    $('#offline-v').textContent = 'Staženo';
-    toast('Fotky jsou v telefonu — kuchařka funguje offline');
-  };
-  $('#set-export').onclick = exportData;
-  $('#set-import').onclick = () => {
-    const i = $('#backup-in'); i.value = '';
-    i.onchange = () => {
-      const f = i.files[0]; if (!f) return;
-      const fr = new FileReader();
-      fr.onload = () => {
-        try {
-          const d = JSON.parse(fr.result);
-          if (!d.state) throw 0;
-          S = Object.assign(JSON.parse(JSON.stringify(DEF)), d.state);
-          localStorage.setItem(KEY, JSON.stringify(S));
-          if (d.photos) Object.keys(d.photos).forEach(k => { PHOTOS[k] = d.photos[k]; IDB.put(k, d.photos[k]); });
-          applyTheme(); renderHome(); renderCart(); navDot(); toast('Záloha obnovena');
-        } catch (e) { toast('Soubor se nepodařilo přečíst'); }
-      };
-      fr.readAsText(f);
-    };
-    i.click();
-  };
-  $('#set-reset').onclick = () => {
-    if (!confirm('Smazat oblíbené, poznámky, nákup, plán i vlastní fotky?')) return;
-    localStorage.removeItem(KEY); S = load();
-    Object.keys(PHOTOS).forEach(k => IDB.del(k)); PHOTOS = {};
-    applyTheme(); renderHome(); renderCart(); navDot(); renderStats(); toast('Hotovo, čistý stůl');
-  };
-  $('#set-install').onclick = () => sheet('Přidat na plochu', '<div style="padding:4px 20px 10px;font-size:15px;line-height:1.6;color:var(--soft)">' +
-    '1. Otevři tuhle stránku v Safari.<br>2. Klepni na ikonu sdílení (čtvereček se šipkou).<br>3. Vyber <b>Přidat na plochu</b>.<br>4. Potvrď <b>Přidat</b>.<br><br>' +
-    'Aplikace se pak spouští na celou obrazovku a funguje i bez internetu.</div>');
-
-  /* poznámka: ukládat průběžně */
+  /* poznámka: průběžně */
   document.addEventListener('input', e => {
     if (e.target.id === 'note' && curDetail) {
       const c = S.cooked[curDetail] = S.cooked[curDetail] || {n: 0};
       c.note = e.target.value; save();
     }
   });
-
-  /* klávesnice (a pro jistotu) */
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if ($('#sheet').classList.contains('on')) closeSheet(); else if (curCook) closeCook(); else if (curDetail) closeDetail(); }
-    if (curCook && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      const r = byId[curCook];
-      cookStep = Math.max(0, Math.min(r.steps.length - 1, cookStep + (e.key === 'ArrowRight' ? 1 : -1)));
-      renderCook();
-    }
+    if (e.key === 'Escape' && layers.length) { history.back(); return; }
+    if (curCook && !$('#sheet').classList.contains('on') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) setStep(cookStep + (e.key === 'ArrowRight' ? 1 : -1));
   });
-
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
-
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-boot().catch(e => {
-  try { fatal('Chyba: ' + (e && e.message ? e.message : e)); } catch (_) {}
-});
+boot().catch(e => { try { fatal('Chyba: ' + (e && e.message ? e.message : e)); } catch (_) {} });
 })();
