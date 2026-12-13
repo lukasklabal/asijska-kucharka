@@ -1072,7 +1072,24 @@ async function boot() {
     if (curCook && !$('#sheet').classList.contains('on') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) setStep(cookStep + (e.key === 'ArrowRight' ? 1 : -1));
   });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    /* nová verze převzala řízení: obnovit hned, jen když zrovna nevaříš ani nepíšeš */
+    const hadCtrl = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtrl || reloaded) return;
+      if (!layers.length) { reloaded = true; saveNow(); location.reload(); }
+      else toast('Nová verze je připravená, projeví se po dalším otevření');
+    });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      /* appka z plochy se často jen probouzí z pozadí: novou verzi hledat i při návratu */
+      let last = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - last > 60000) { last = Date.now(); reg.update().catch(() => {}); }
+      });
+      reg.update().catch(() => {});
+    }).catch(() => {});
+  }
 }
 boot().catch(e => { try { fatal('Chyba: ' + (e && e.message ? e.message : e)); } catch (_) {} });
 })();
