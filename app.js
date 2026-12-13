@@ -727,7 +727,14 @@ function renderCart() {
       : '<p class="empty"><b>Nic k nákupu</b>V receptu klepni na tašku a vyber, co dokoupit. Nebo přidej položku ručně.</p>') +
     (done.length ? '<h2 class="subh disp">V košíku<span>' + done.length + '</span></h2><ul class="clist">' + done.map(cartRow).join('') + '</ul>' : '');
 }
-const cartText = () => 'Nákup – Kuchařka\n' + S.cart.filter(c => !c.done).map(c => '• ' + c.t).join('\n');
+/* čistý text pro Zprávy, WhatsApp nebo Poznámky: obchod → oddělení → položky, bez receptů */
+function cartText() {
+  const open = cartGroups().filter(g => !g.done);
+  const plain = t => stripTags(cz(t)).replace(/\s+/g, ' ').trim();
+  return 'Nákup – ' + open.length + ' ' + plural(open.length, 'položka', 'položky', 'položek') + '\n' +
+    cartTree(open).map(sh => '\n' + sh.name.toUpperCase() + '\n' +
+      sh.depts.map(d => d.name + ':\n' + d.items.map(g => '– ' + plain(g.label)).join('\n')).join('\n')).join('\n') + '\n';
+}
 function badge() {
   const n = cartGroups().filter(g => !g.done).length, d = $('#cart-badge');
   d.hidden = !n; d.textContent = n > 99 ? '99' : n;
@@ -1113,9 +1120,13 @@ function scrollFeed() {
   if (scrollY > top) window.scrollTo({top: top, behavior: reduced() ? 'auto' : 'smooth'});
 }
 async function shareCart() {
+  if (!S.cart.some(c => !c.done)) return toast('Na seznamu nic nezbývá');
   const txt = cartText();
-  if (navigator.share) { try { await navigator.share({title: 'Nákup', text: txt}); } catch (e) {} return; }
-  try { await navigator.clipboard.writeText(txt); toast('Zkopírováno do schránky'); } catch (e) { toast('Sdílení tu nejde'); }
+  if (navigator.share) {
+    try { await navigator.share({text: txt}); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(txt); toast('Seznam je ve schránce'); } catch (e) { toast('Sdílení tu nejde'); }
 }
 function planToCart() {
   let n = 0;
