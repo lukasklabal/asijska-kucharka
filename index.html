@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="light">
+<head>
+<meta charset="utf-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=0f81eacb-9228-4ae1-9453-a07a5b83b97b
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>Kuchařka — Vietnam · Korea · Japonsko</title>
+<meta name="description" content="53 receptů z Vietnamu, Koreje, Japonska a sushi — offline kuchařka do kapsy.">
+<meta name="theme-color" content="#FAF7F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kuchařka">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ===== RECEPTY ===== -->
+<section class="screen on" id="s-home">
+  <header class="top">
+    <div class="top-in">
+      <h1><span class="eyebrow">VIETNAM · KOREA · JAPONSKO</span>Kuchařka</h1>
+      <button class="iconbtn" id="btn-search" aria-label="Hledat">⌕</button>
+      <button class="iconbtn" id="btn-info" aria-label="Co aplikace umí">ⓘ</button>
+      <button class="iconbtn" id="btn-settings" aria-label="Nastavení">⚙</button>
+    </div>
+    <div class="wrap" id="searchbar" hidden>
+      <div class="search">
+        <span aria-hidden="true">⌕</span>
+        <input id="q" type="search" placeholder="Recept, surovina, chuť…" autocomplete="off" enterkeyhint="search">
+        <button class="clr" id="q-clear" aria-label="Smazat hledání">✕</button>
+      </div>
+    </div>
+  </header>
+  <div class="chips" id="chips"></div>
+  <div class="count"><span id="count"></span><button class="lucky" id="lucky">Vyber za mě ⤳</button></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<!-- ===== NÁKUP ===== -->
+<section class="screen" id="s-cart">
+  <header class="top"><div class="top-in"><h1><span class="eyebrow">CO DOKOUPIT</span>Nákupní seznam</h1></div></header>
+  <div class="wrap">
+    <div class="tools">
+      <button class="tool" id="cart-share">Sdílet seznam</button>
+      <button class="tool" id="cart-clear-done">Smazat odškrtnuté</button>
+      <button class="tool" id="cart-clear">Vyprázdnit</button>
+    </div>
+    <div id="cart-list"></div>
+  </div>
+</section>
+
+<!-- ===== PLÁN ===== -->
+<section class="screen" id="s-plan">
+  <header class="top"><div class="top-in"><h1><span class="eyebrow">TÝDENNÍ MENU</span>Plán</h1></div></header>
+  <div class="wrap">
+    <p class="lead">Přiřaď recept ke dni. Suroviny celého týdne pak přidáš na nákup jedním klepnutím.</p>
+    <div class="panel" id="plan-list"></div>
+    <div class="tools">
+      <button class="tool" id="plan-tocart">Suroviny týdne na nákup</button>
+      <button class="tool" id="plan-clear">Vymazat plán</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SPÍŽ ===== -->
+<section class="screen" id="s-pantry">
+  <header class="top"><div class="top-in"><h1><span class="eyebrow">CO MÁM DOMA</span>Spíž</h1></div></header>
+  <div class="wrap">
+    <p class="lead" id="pantry-lede"></p>
+    <div id="pantry-list"></div>
+  </div>
+</section>
+
+<!-- ===== NASTAVENÍ ===== -->
+<section class="screen" id="s-set">
+  <header class="top"><div class="top-in"><h1><span class="eyebrow">APLIKACE</span>Nastavení</h1></div></header>
+  <div class="stat" id="stats"></div>
+  <div class="wrap">
+    <div class="panel">
+      <button class="set-row" id="set-theme"><span class="t">Vzhled</span><span class="v" id="theme-v">Podle systému</span></button>
+      <button class="set-row" id="set-wake"><span class="t">Nechat displej svítit při vaření</span><span class="v" id="wake-v">Zapnuto</span></button>
+      <button class="set-row" id="set-offline"><span class="t">Stáhnout fotky pro offline</span><span class="v" id="offline-v">Stáhnout</span></button>
+    </div>
+    <div class="panel">
+      <button class="set-row" id="set-export"><span class="t">Zálohovat data do souboru</span><span class="v">JSON</span></button>
+      <button class="set-row" id="set-import"><span class="t">Obnovit ze zálohy</span><span class="v">JSON</span></button>
+      <button class="set-row" id="set-reset"><span class="t">Smazat všechna moje data</span><span class="v">↺</span></button>
+    </div>
+    <div class="panel">
+      <button class="set-row" id="set-info"><span class="t">Co aplikace umí</span><span class="v">Přehled funkcí</span></button>
+      <button class="set-row" id="set-info2"><span class="t">Co aplikace umí</span><span class="v">Přehled</span></button>
+      <button class="set-row" id="set-install"><span class="t">Přidat na plochu iPhonu</span><span class="v">Návod</span></button>
+    </div>
+    <p class="lead" style="margin-top:16px">Oblíbené, poznámky, fotky, nákup i plán zůstávají jen v tomhle telefonu. Nic se nikam neodesílá.</p>
+  </div>
+</section>
+
+<!-- ===== DETAIL ===== -->
+<article class="detail" id="detail" aria-hidden="true"></article>
+
+<!-- ===== VAŘENÍ ===== -->
+<div class="cook" id="cook" aria-hidden="true"></div>
+
+<!-- ===== TIMERY ===== -->
+<div class="timers" id="timers"></div>
+
+<!-- ===== SHEET ===== -->
+<div class="sheet" id="sheet"><div class="bg" data-close></div><div class="box" id="sheet-box"></div></div>
+
+<div class="toast" id="toast"></div>
+
+<nav class="nav" id="nav">
+  <button data-go="home" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M3 11.5h18a9 9 0 0 1-18 0Z"/><path d="M8.6 8 15.4 3.4"/><path d="M10.4 9.4 17.2 4.8"/></svg></span><span class="lb">Recepty</span></button>
+  <button data-go="cart"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M4.5 7.5h15l-1.3 9.2a2 2 0 0 1-2 1.8H7.8a2 2 0 0 1-2-1.8L4.5 7.5Z"/><path d="M9 7.5a3 3 0 0 1 6 0"/></svg><span class="dot" id="cart-dot" hidden>0</span></span><span class="lb">Nákup</span></button>
+  <button data-go="plan"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8.5 3.5v3M15.5 3.5v3"/></svg></span><span class="lb">Plán</span></button>
+  <button data-go="pantry"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="6.5" y="8.5" width="11" height="11.5" rx="2.5"/><path d="M8.5 8.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2.5M6.5 12.5h11"/></svg></span><span class="lb">Spíž</span></button>
+</nav>
+
+<input type="file" id="photo-in" accept="image/*" hidden>
+<input type="file" id="backup-in" accept="application/json,.json" hidden>
+<script>window.__BOOT_TIMER__=setTimeout(function(){
+  var c=document.getElementById('cards');
+  if(c&&!c.children.length){c.innerHTML='<div class="empty"><b>Recepty se nenačetly</b>Tenhle náhled souboru si s velkou stránkou neporadil. Otevři soubor v Safari (tlačítko sdílení \u2192 Otevřít v\u00a0Safari), nebo použij verzi bez fotek.</div>';}
+},5000);</script>
+<script src="app.js"></script>
+</body>
+</html>
