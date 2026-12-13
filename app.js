@@ -108,10 +108,13 @@ const thumbOf = r => PHOTOS[r.id] || (r.img ? r.img.replace(/^img\//, 'img/t/') 
 
 /* =================== oznámení =================== */
 let toastT = null;
-function toast(msg) {
+let toastAct = null;
+function toast(msg, act) {
   const el = $('#toast'), sp = $('span', el);
-  sp.textContent = msg; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400);
+  sp.textContent = msg; toastAct = act || null;
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.id = 'toast-act'; b.textContent = act.label; sp.appendChild(b); }
+  el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('on'); toastAct = null; }, act ? 5000 : 2400);
 }
 
 /* =================== množství a přepočet =================== */
@@ -521,7 +524,7 @@ function openDetail(id, srcImg) {
 }
 function hideDetail() {
   const d = $('#detail'), id = curDetail;
-  const target = id && $$('#feed img[data-vt="' + id + '"]').find(im => { const b = im.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
+  const target = id && $('#settings').hidden && $$('#feed img[data-vt="' + id + '"]').find(im => { const b = im.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
   const hide = () => {
     curDetail = null; d.hidden = true; d.innerHTML = '';
     if (target) target.style.viewTransitionName = 'hero';
@@ -539,6 +542,29 @@ function refreshIngs() {
   $('#d-ings').innerHTML = ingRows(r);
   $('#d-serv').innerHTML = servHTML(r);
   $('#d-note').innerHTML = servNote(r);
+}
+/* deník: n a last zůstávají kvůli zpětné kompatibilitě, hist přidává data (RRRR-MM-DD) */
+const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const csDate = iso => { const p = iso.split('-'); return +p[2] + '. ' + +p[1] + '. ' + p[0]; };
+function lastTime(c) {
+  if (c.hist && c.hist.length) return Date.parse(c.hist[c.hist.length - 1]) || 0;
+  const m = /(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/.exec(c.last || '');
+  return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : 0;
+}
+function logCooked(id, msg) {
+  const prev = S.cooked[id] ? JSON.parse(JSON.stringify(S.cooked[id])) : null;
+  const c = S.cooked[id] = S.cooked[id] || {n: 0}, iso = isoToday();
+  c.n = (c.n || 0) + 1; c.last = csDate(iso);
+  c.hist = (Array.isArray(c.hist) ? c.hist : []).concat(iso).slice(-50);
+  save(); afterJournal(id);
+  toast(msg, {label: 'Vrátit', fn: () => {
+    if (prev) S.cooked[id] = prev; else delete S.cooked[id];
+    save(); afterJournal(id); toast('Zápis vrácen');
+  }});
+}
+function afterJournal(id) {
+  if (curDetail === id) refreshJournal();
+  if (!$('#settings').hidden) renderSettings();
 }
 function refreshJournal() { const r = byId[curDetail]; if (r) $('#d-journal').innerHTML = journalHTML(r); }
 
@@ -847,6 +873,7 @@ function renderSettings() {
     '<header class="s-head"><button class="ib line" data-setclose aria-label="Zpět">' + ico('back') + '</button><h1 class="disp" id="h-set">Nastavení</h1></header>' +
     '<dl class="stats"><div><dt>uvařeno</dt><dd class="disp">' + total + '×</dd></div><div><dt>různých receptů</dt><dd class="disp">' + ids.length + '</dd></div>' +
       '<div><dt>oblíbených</dt><dd class="disp">' + favs + '</dd></div></dl>' +
+    journalList() +
     '<h2 class="subh disp">Vzhled</h2>' +
     '<div class="seg" role="radiogroup" aria-label="Vzhled">' + [['auto','Podle systému'],['light','Světlý'],['dark','Tmavý']].map(([k, l]) =>
       '<button role="radio" data-themeset="' + k + '" aria-checked="' + (th === k) + '">' + l + '</button>').join('') + '</div>' +
@@ -862,6 +889,19 @@ function renderSettings() {
       '<li><button class="opt" id="set-install"><span class="t">Přidat na plochu iPhonu</span>' + ico('next') + '</button></li></ul>' +
     '<p class="small s-foot">Všechno zůstává jen v tomhle telefonu. Nic se nikam neodesílá.</p>';
   offlineStatus();
+}
+function journalList() {
+  const rows = Object.keys(S.cooked).filter(k => byId[k] && S.cooked[k] && (S.cooked[k].n || S.cooked[k].rate || S.cooked[k].note))
+    .sort((a, b) => lastTime(S.cooked[b]) - lastTime(S.cooked[a]) || (S.cooked[b].n || 0) - (S.cooked[a].n || 0));
+  if (!rows.length) return '';
+  return '<h2 class="subh disp" id="h-jour">Deník<span>' + rows.length + '</span></h2><ul class="jour" aria-labelledby="h-jour">' + rows.map(id => {
+    const r = byId[id], c = S.cooked[id], rate = c.rate || 0;
+    return '<li data-sec="' + r.sec + '"><a href="#' + id + '" data-open="' + id + '"><span class="ph"><img src="' + esc(thumbOf(r)) + '" alt="" loading="lazy"></span>' +
+      '<span class="t"><b class="disp">' + cz(r.name) + '</b>' +
+      '<small>' + (c.n ? c.n + '× · ' + esc(c.last || '').replace(/ /g, '\u00a0') : 'neuvařeno') +
+        (rate ? ' · <span class="jr" aria-label="hodnocení ' + rate + ' z 5">' + '★'.repeat(rate) + '</span>' : '') + '</small>' +
+      (c.note ? '<q>' + esc(c.note.length > 90 ? c.note.slice(0, 88).trim() + '…' : c.note) + '</q>' : '') + '</span></a></li>';
+  }).join('') + '</ul>';
 }
 function imgUrls() {
   return R.filter(r => r.img).map(r => r.img).concat(R.filter(r => r.img).map(r => r.img.replace(/^img\//, 'img/t/')),(DATA.sections || []).map(s => s.hero).filter(Boolean), DATA.cover ? [DATA.cover] : []);
@@ -1071,8 +1111,9 @@ document.addEventListener('click', e => {
     return;
   }
   const open = hit('[data-open]');
-  if (open) { e.preventDefault(); openDetail(open.dataset.open, $('img', open)); return; }
+  if (open) { e.preventDefault(); openDetail(open.dataset.open, $('#settings').hidden ? $('img', open) : null); return; }
   if (hit('[data-back]')) { closeLayer('detail'); return; }
+  if (hit('#toast-act')) { const a = toastAct; toastAct = null; $('#toast').classList.remove('on'); if (a) a.fn(); return; }
 
   /* detail */
   const sv = hit('[data-serv]');
@@ -1102,9 +1143,7 @@ document.addEventListener('click', e => {
   }
   const ck = hit('[data-cooked]');
   if (ck) {
-    const c = S.cooked[ck.dataset.cooked] = S.cooked[ck.dataset.cooked] || {n: 0};
-    c.n = (c.n || 0) + 1; c.last = new Date().toLocaleDateString('cs-CZ');
-    save(); refreshJournal(); toast('Zapsáno do deníku'); return;
+    logCooked(ck.dataset.cooked, 'Zapsáno do deníku'); return;
   }
   const ph = hit('[data-photo]'); if (ph) { pickPhoto(ph.dataset.photo); return; }
   const pl = hit('[data-plan]'); if (pl) { planSheet(pl.dataset.plan); return; }
@@ -1116,12 +1155,10 @@ document.addEventListener('click', e => {
   if (hit('[data-cookings]')) { cookIngsSheet(); return; }
   const cd = hit('[data-cookdone]');
   if (cd) {
-    const id = cd.dataset.cookdone, c = S.cooked[id] = S.cooked[id] || {n: 0};
-    c.n = (c.n || 0) + 1; c.last = new Date().toLocaleDateString('cs-CZ');
-    delete S.cookStep[id]; save();
+    const id = cd.dataset.cookdone;
+    delete S.cookStep[id];
     closeLayer('cook');
-    if (curDetail === id) refreshJournal();
-    toast('Dobrou chuť. Zapsáno do deníku'); return;
+    logCooked(id, 'Dobrou chuť. Zapsáno do deníku'); return;
   }
 
   /* nákup */

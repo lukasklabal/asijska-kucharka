@@ -189,6 +189,9 @@ svg.i.fill{fill:currentColor}
 .toast span{background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:600;
   opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;max-width:100%;text-align:center}
 .toast.on span{opacity:1;transform:none}
+.toast span{display:inline-flex;align-items:center;gap:var(--s3)}
+.toast.on #toast-act{pointer-events:auto}
+#toast-act{min-height:var(--hit);margin:-11px -10px -11px 0;padding:0 10px;color:var(--paper);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 body.overlay .toast{bottom:calc(96px + var(--safe-b) + var(--dock-h))}
 
 /* lišta běžících časovačů */
