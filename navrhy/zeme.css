@@ -1,0 +1,47 @@
+/* Akcenty zemí odvozené z jídla, ne z vlajek. Sdílené všemi třemi směry.
+   --ink    barva pro text a tlačítka (kontrast ≥ 4,5 : 1 s bílou / pozadím)
+   --wash   tónované pozadí
+   --tex    jemná textura z materiálu té kuchyně */
+:root{
+  /* Vietnam – koriandr, thajská bazalka, limetka; textura rýžového papíru */
+  --vn-ink:#2E6B34; --vn-wash:#E5EEDD; --vn-pop:#7FB65A;
+  --vn-tex:repeating-linear-gradient(45deg,rgb(46 107 52/.07) 0 1px,transparent 1px 7px),repeating-linear-gradient(-45deg,rgb(46 107 52/.07) 0 1px,transparent 1px 7px);
+  /* Korea – gochujang; sezamová semínka */
+  --kr-ink:#A3271C; --kr-wash:#F6E1DA; --kr-pop:#D8452F;
+  --kr-tex:radial-gradient(ellipse 1.3px 2.4px at 30% 40%,rgb(163 39 28/.16) 99%,transparent),radial-gradient(ellipse 1.3px 2.4px at 75% 80%,rgb(163 39 28/.12) 99%,transparent);
+  /* Japonsko – miso a sójová omáčka; soustředné kruhy misky */
+  --jp-ink:#82500F; --jp-wash:#F2E6D2; --jp-pop:#C98A2E;
+  --jp-tex:repeating-radial-gradient(circle at 100% 0,rgb(130 80 15/.08) 0 1px,transparent 1px 9px);
+  /* Sushi – nakládaný zázvor gari a nori; bambusová rohožka makisu */
+  --su-ink:#9E3556; --su-wash:#F7E3E9; --su-pop:#E08AA4;
+  --su-tex:repeating-linear-gradient(90deg,rgb(158 53 86/.08) 0 1px,transparent 1px 6px);
+  /* Havaj – ananas k poké */
+  --hw-ink:#755C00; --hw-wash:#F4ECCB; --hw-pop:#D9B53A;
+  --hw-tex:radial-gradient(circle at 50% 50%,rgb(117 92 0/.12) 1px,transparent 1.5px);
+}
+[data-theme="dark"]{
+  --vn-ink:#93CF7F; --vn-wash:#18241A; --vn-pop:#93CF7F;
+  --vn-tex:repeating-linear-gradient(45deg,rgb(147 207 127/.06) 0 1px,transparent 1px 7px),repeating-linear-gradient(-45deg,rgb(147 207 127/.06) 0 1px,transparent 1px 7px);
+  --kr-ink:#F28A72; --kr-wash:#2A1613; --kr-pop:#F28A72;
+  --kr-tex:radial-gradient(ellipse 1.3px 2.4px at 30% 40%,rgb(242 138 114/.16) 99%,transparent),radial-gradient(ellipse 1.3px 2.4px at 75% 80%,rgb(242 138 114/.12) 99%,transparent);
+  --jp-ink:#E3AE62; --jp-wash:#261D12; --jp-pop:#E3AE62;
+  --jp-tex:repeating-radial-gradient(circle at 100% 0,rgb(227 174 98/.08) 0 1px,transparent 1px 9px);
+  --su-ink:#F09AB4; --su-wash:#2A161D; --su-pop:#F09AB4;
+  --su-tex:repeating-linear-gradient(90deg,rgb(240 154 180/.07) 0 1px,transparent 1px 6px);
+  --hw-ink:#E9C95A; --hw-wash:#25200E; --hw-pop:#E9C95A;
+  --hw-tex:radial-gradient(circle at 50% 50%,rgb(233 201 90/.14) 1px,transparent 1.5px);
+}
+[data-sec="vn"]{--ink-c:var(--vn-ink);--wash-c:var(--vn-wash);--pop-c:var(--vn-pop);--tex-c:var(--vn-tex);--tex-s:auto}
+[data-sec="kr"]{--ink-c:var(--kr-ink);--wash-c:var(--kr-wash);--pop-c:var(--kr-pop);--tex-c:var(--kr-tex);--tex-s:9px 9px}
+[data-sec="jp"]{--ink-c:var(--jp-ink);--wash-c:var(--jp-wash);--pop-c:var(--jp-pop);--tex-c:var(--jp-tex);--tex-s:auto}
+[data-sec="su"]{--ink-c:var(--su-ink);--wash-c:var(--su-wash);--pop-c:var(--su-pop);--tex-c:var(--su-tex);--tex-s:auto}
+[data-sec="hw"]{--ink-c:var(--hw-ink);--wash-c:var(--hw-wash);--pop-c:var(--hw-pop);--tex-c:var(--hw-tex);--tex-s:8px 8px}
+.tex{background-image:var(--tex-c);background-size:var(--tex-s)}
+
+/* Náhled simuluje výřez iPhonu (v appce to dodá env(safe-area-inset-*)). */
+:root{--safe-t:47px;--safe-b:34px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+body{opacity:0}
+body.ready{opacity:1}
+html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+.tab,.find,.go,.d-act,.dact{z-index:30}

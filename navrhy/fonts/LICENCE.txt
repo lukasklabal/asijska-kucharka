@@ -1,0 +1,3 @@
+Písma v této složce jsou pod licencí SIL Open Font License 1.1 (Google Fonts / Fontsource):
+Fraunces, Literata, Playfair Display, Geist, Geist Mono, Schibsted Grotesk, Atkinson Hyperlegible, Instrument Serif.
+Zkopírována z jiných lokálních projektů, jen pro náhledy směrů.

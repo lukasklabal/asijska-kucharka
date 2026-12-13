@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Směr C – Kuchyňský sešit</title>
+<link rel="stylesheet" href="zeme.css">
+<style>
+@font-face{font-family:Literata;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2");font-weight:200 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+FEFF}
+@font-face{font-family:Literata;src:url(fonts/literata-latin-ext-wght-normal.woff2) format("woff2");font-weight:200 900;unicode-range:U+0100-02AF,U+0300-0323,U+1E00-1EFF,U+2020,U+20A0-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Atkinson;src:url(fonts/atkinson-latin.woff2) format("woff2");font-weight:400 700;unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Atkinson;src:url(fonts/atkinson-latin-ext.woff2) format("woff2");font-weight:400 700;unicode-range:U+0100-02AF,U+1E00-1E9F}
+@font-face{font-family:Geist;src:url(fonts/geist-vietnamese.woff2) format("woff2");font-weight:100 900;unicode-range:U+01A0-01A1,U+01AF-01B0,U+1EA0-1EF9}
+
+:root{
+  --bg:#EFEEEA; --card:#FFFFFF; --ink:#151515; --soft:#454542; --mute:#666560; --hair:#E0DED8; --fill:#E5E3DE;
+  --display:Literata,Georgia,serif; --text:Atkinson,Geist,-apple-system,system-ui,sans-serif;
+}
+[data-theme="dark"]{--bg:#0E0E0D; --card:#1C1C1B; --ink:#F3F2EE; --soft:#C9C7C1; --mute:#9D9B95; --hair:#2C2C2A; --fill:#2A2A28}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--text);-webkit-font-smoothing:antialiased}
+body{width:390px;min-height:100vh;overflow-x:hidden;font-size:17px;line-height:1.45;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0}
+img{display:block;width:100%;height:100%;object-fit:cover}
+.disp{font-family:var(--display);font-weight:650;letter-spacing:-.022em;line-height:1.05;font-variation-settings:"opsz" 72}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--ink)}
+
+/* ---------- domů ---------- */
+.lt{padding:calc(var(--safe-t) + 8px) 16px 0;display:flex;align-items:center;gap:8px}
+.lt p{font-size:15px;color:var(--mute);margin-right:auto}
+.lth{font-size:44px;padding:4px 16px 0}
+.srch{margin:14px 16px 0;height:50px;border-radius:14px;background:var(--fill);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--mute);font-size:17px}
+.kit{display:flex;gap:8px;overflow-x:auto;padding:16px 16px 2px;scrollbar-width:none}
+.kit a{flex:none;width:104px;height:78px;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;background-color:var(--wash-c);color:var(--ink-c);position:relative}
+.kit a b{font-family:var(--display);font-size:19px;font-weight:650;letter-spacing:-.01em}
+.kit a span{font-size:14px;color:var(--soft)}
+.kit a.on{outline:2.5px solid var(--ink-c);outline-offset:-2.5px}
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px 0}
+.qa button{height:56px;border-radius:14px;background:var(--card);display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:700;font-size:16px}
+.qa svg{color:var(--mute)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding:22px 16px 0}
+.gh{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between}
+.gh h2{font-size:26px}
+.gh span{font-size:15px;color:var(--mute)}
+.it .ph{aspect-ratio:1;border-radius:14px;overflow:hidden;position:relative}
+.it.wide{grid-column:1/-1}
+.it.wide .ph{aspect-ratio:16/10}
+.it h3{font-size:19px;margin-top:8px}
+.it.wide h3{font-size:26px}
+.it p{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center;margin-top:2px}
+.it p svg{width:15px;height:15px}
+.it .fv{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;background:rgb(255 255 255/.92);color:#151515;display:grid;place-items:center}
+.it .fv svg{width:20px;height:20px}
+.tab{position:fixed;left:0;bottom:0;width:390px;display:flex;background:var(--bg);padding-bottom:var(--safe-b);border-top:1px solid var(--hair)}
+.tab button{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--mute)}
+.tab button.on{color:var(--ink)}
+
+/* ---------- detail ---------- */
+.dbar{padding:calc(var(--safe-t) + 2px) 12px 8px;display:flex;justify-content:space-between}
+.dph{margin:0 16px;height:250px;border-radius:22px;overflow:hidden}
+.dh{padding:16px 16px 0}
+.dh .k{font-size:15px;font-weight:700;color:var(--ink-c)}
+.dh h1{font-size:40px;margin:4px 0 6px}
+.dh p{color:var(--soft)}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px 0}
+.chips div{border-radius:14px;background:var(--card);padding:10px 12px}
+.chips div:first-child{background-color:var(--wash-c)}
+.chips b{display:block;font-size:17px}
+.chips span{font-size:13px;color:var(--mute)}
+.seg{margin:20px 16px 0;height:48px;border-radius:14px;background:var(--fill);padding:3px;display:grid;grid-template-columns:1fr 1fr}
+.seg button{border-radius:11px;font-weight:700;font-size:16px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.08)}
+.grp{margin:12px 16px 0;border-radius:16px;background:var(--card);overflow:hidden}
+.srv{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}
+.srv span{flex:1;font-weight:700}
+.srv span small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.srv button{width:52px;height:52px;border-radius:12px;background:var(--wash-c);color:var(--ink-c);display:grid;place-items:center}
+.srv b{font-family:var(--display);font-size:26px;min-width:34px;text-align:center}
+.ing{display:grid;grid-template-columns:28px 96px 1fr;gap:10px;align-items:center;padding:12px 16px;min-height:52px;border-top:1px solid var(--hair)}
+.ing .c{width:26px;height:26px;border-radius:50%;border:2px solid var(--hair)}
+.ing.done .c{background:var(--ink-c);border-color:var(--ink-c)}
+.ing .q{font-weight:700}
+.ing.done .q,.ing.done .n{color:var(--mute);text-decoration:line-through}
+.ing .n small{display:block;font-size:13px;color:var(--ink-c);text-decoration:none}
+.dact{position:fixed;left:0;bottom:0;width:390px;display:flex;gap:10px;padding:10px 16px calc(var(--safe-b) + 4px);background:var(--bg)}
+.dact .s{width:58px;height:58px;border-radius:16px;background:var(--card);display:grid;place-items:center}
+.dact .p{flex:1;height:58px;border-radius:16px;background:var(--ink-c);color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px}
+[data-theme="dark"] .dact .p{color:#0E0E0D}
+.dact .p svg{fill:currentColor;stroke:none;width:18px;height:18px}
+
+/* ---------- vaření ---------- */
+.ck{height:844px;display:flex;flex-direction:column}
+.ck-top{padding:calc(var(--safe-t) + 2px) 12px 0;display:flex;align-items:center;gap:10px}
+.ck-top .t{flex:1}
+.ck-top .t b{display:block;font-family:var(--display);font-size:19px}
+.ck-top .t span{font-size:14px;color:var(--mute)}
+.dots{display:flex;gap:6px;padding:12px 16px 0}
+.dots i{flex:1;height:6px;border-radius:3px;background:var(--fill)}
+.dots i.on{background:var(--ink-c)}
+.ck-card{margin:14px 16px 0;flex:1;border-radius:24px;background:var(--card);padding:22px 20px;display:flex;flex-direction:column}
+.ck-card .k{font-family:var(--display);font-size:22px;color:var(--ink-c);font-weight:650}
+.ck-card .tx{margin-top:12px;font-size:30px;line-height:1.32;font-weight:700;letter-spacing:-.005em}
+.tmr{display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 6px;border-radius:8px;background:var(--wash-c);color:var(--ink-c);white-space:nowrap}
+.tmr svg{width:24px;height:24px}
+.tmcard{margin-top:auto;display:flex;align-items:center;gap:12px;padding:10px 6px 10px 10px;border-radius:16px;background:var(--wash-c)}
+.tmcard .ring{width:48px;height:48px;border-radius:50%;background:conic-gradient(var(--ink-c) 0 68%,var(--hair) 0);display:grid;place-items:center}
+.tmcard .ring::after{content:"";width:38px;height:38px;border-radius:50%;background:var(--wash-c)}
+.tmcard .v{font-size:26px;font-weight:700;color:var(--ink-c)}
+.tmcard .l{flex:1;font-size:14px;color:var(--soft);line-height:1.25}
+.tmcard .ib{background:transparent}
+.zones{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 16px calc(var(--safe-b) + 6px)}
+.zones button{height:110px;border-radius:22px;background:var(--card);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:16px;font-weight:700;font-size:18px;text-align:left}
+.zones button small{font-weight:400;font-size:14px;color:var(--mute);line-height:1.25}
+.zones .n{background:var(--ink);color:var(--bg)}
+.zones .n small{color:inherit;opacity:.72}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const N = NAVRH, {cz, esc, ICON, SEC} = N;
+const tm = t => esc(t.split('+')[0].split('(')[0].trim());
+function item(r, wide, fav) {
+  return '<a class="it' + (wide ? ' wide' : '') + '"><div class="ph"><img src="../' + r.img + '" alt=""><button class="fv" aria-label="Oblíbené">' + ICON.heart + '</button></div>' +
+    '<h3 class="disp">' + cz(r.name) + '</h3><p>' + ICON.timer + tm(r.time) + ' · ' + esc(r.diff) + '</p></a>';
+}
+function home() {
+  const l = N.bySec('kr');
+  return '<div class="lt"><p>Vietnam, Korea, Japonsko</p><button class="ib" aria-label="Nastavení">' + ICON.list + '</button></div>' +
+    '<h1 class="disp lth">Recepty</h1>' +
+    '<div class="srch">' + ICON.search + 'Recept nebo surovina</div>' +
+    '<nav class="kit">' + ['kr','vn','jp','su','hw'].map((k, i) => '<a class="tex' + (i === 0 ? ' on' : '') + '" data-sec="' + k + '"><b>' + SEC[k] + '</b><span>' + N.bySec(k).length + ' receptů</span></a>').join('') + '</nav>' +
+    '<div class="qa"><button>' + ICON.dice + 'Vyber za mě</button><button>' + ICON.timer + 'Do 30 minut</button></div>' +
+    '<div class="grid" data-sec="kr"><div class="gh"><h2 class="disp">Korea</h2><span>' + l.length + ' receptů</span></div>' +
+      item(l[0], true) + l.slice(1, 5).map(r => item(r)).join('') + '</div><div style="height:110px"></div>' +
+    '<nav class="tab"><button class="on">' + ICON.bowl + 'Recepty</button><button>' + ICON.bag + 'Nákup</button><button>' + ICON.cal + 'Plán</button><button>' + ICON.jar + 'Spíž</button></nav>';
+}
+function detail() {
+  const r = N.byId[N.rid], t = r.time.split('+');
+  return '<div data-sec="' + r.sec + '"><div class="dbar"><button class="ib" aria-label="Zpět">' + ICON.back + '</button><button class="ib" aria-label="Oblíbené">' + ICON.heart + '</button></div>' +
+    '<div class="dph"><img src="../' + r.img + '" alt=""></div>' +
+    '<header class="dh"><p class="k">' + SEC[r.sec] + '</p><h1 class="disp">' + cz(r.name) + '</h1><p>' + cz(r.sub) + '</p></header>' +
+    '<div class="chips"><div class="tex"><b>' + esc(t[0].trim()) + '</b><span>' + (t[1] ? '+ ' + esc(t[1].trim()) : 'celkem') + '</span></div>' +
+      '<div><b>' + esc(r.diff) + '</b><span>obtížnost</span></div><div><b>' + r.ing.length + '</b><span>surovin</span></div></div>' +
+    '<div class="seg"><button class="on">Suroviny</button><button>Postup · ' + r.steps.length + ' kroků</button></div>' +
+    '<div class="grp"><div class="srv"><span>Porce<small>recept je na 4</small></span><button aria-label="Méně porcí">' + ICON.minus + '</button><b>4</b><button aria-label="Více porcí">' + ICON.plus + '</button></div>' +
+      r.ing.map((x, i) => { const s = N.splitIng(x);
+        return '<div class="ing' + (i === 1 ? ' done' : '') + '"><span class="c"></span><span class="q">' + cz(s.q) + '</span><span class="n">' + cz(s.name) +
+          (/sójov/.test(x) ? '<small>máš ve spíži</small>' : '') + '</span></div>'; }).join('') + '</div>' +
+    '<div style="height:110px"></div>' +
+    '<div class="dact"><button class="s" aria-label="Na nákup">' + ICON.bag + '</button><button class="p">' + ICON.play + 'Začít vařit</button></div></div>';
+}
+function cook() {
+  const r = N.byId[N.rid], k = N.step - 1, n = r.steps.length;
+  return '<div class="ck" data-sec="' + r.sec + '"><div class="ck-top"><button class="ib" aria-label="Ukončit vaření">' + ICON.close + '</button>' +
+      '<span class="t"><b>' + cz(r.name) + '</b><span>krok ' + (k + 1) + ' z ' + n + '</span></span><button class="ib" aria-label="Suroviny">' + ICON.list + '</button></div>' +
+    '<div class="dots">' + r.steps.map((s, i) => '<i class="' + (i <= k ? 'on' : '') + '"></i>').join('') + '</div>' +
+    '<div class="ck-card"><p class="k">Krok ' + (k + 1) + '</p><p class="tx">' + N.stepHTML(r.steps[k]) + '</p>' +
+      '<div class="tmcard"><span class="ring"></span><span class="v">28:40</span><span class="l">Maso v mrazáku<br>z kroku 1</span><button class="ib" aria-label="Zrušit časovač">' + ICON.close + '</button></div></div>' +
+    '<div class="zones"><button>' + ICON.back + '<span>Zpět</span></button><button class="n">' + ICON.chevR + '<span>Další krok<br><small>' + cz(r.steps[k + 1].split(/[.,]/)[0]) + '</small></span></button></div></div>';
+}
+N.mount({home, detail, cook}[N.screen]);
+</script>
+</body>
+</html>
