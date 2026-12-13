@@ -172,10 +172,18 @@ svg.i.fill{fill:currentColor}
 .sheet{position:fixed;inset:0;z-index:200;display:none}
 .sheet.on{display:block}
 .sheet .bg{position:absolute;inset:0;background:var(--scrim);animation:fade .2s ease}
-.sheet .box{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;background:var(--paper);
-  border-radius:20px 20px 0 0;padding:var(--s2) 0 calc(var(--s4) + var(--safe-b));animation:up .32s var(--ease);overscroll-behavior:contain}
-.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--hair);margin:var(--s1) auto var(--s3)}
-.sheet h2{font-size:var(--t-xl);padding:0 var(--m) var(--s3)}
+.sheet .box{position:absolute;left:0;right:0;bottom:0;max-width:720px;margin:0 auto;max-height:88vh;overflow-y:auto;background:var(--paper);
+  border-radius:24px 24px 0 0;padding:0 0 calc(var(--s4) + var(--safe-b));animation:up .36s var(--ease);overscroll-behavior:contain;
+  box-shadow:0 -1px 0 var(--hair),0 -12px 40px rgb(0 0 0/.18);will-change:transform}
+.sheet.out .box{transform:translateY(100%);transition:transform .26s cubic-bezier(.4,0,1,1)}
+.sheet.out .bg{opacity:0;transition:opacity .26s}
+/* hlavička listu: úchyt, název, zavřít – drží se nahoře a dá se za ni táhnout */
+.sh-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:var(--s2);padding:22px var(--s2) var(--s3) var(--m);
+  background:var(--paper);touch-action:none;cursor:grab}
+.sh-top .grab{position:absolute;top:8px;left:calc(50% - 22px);width:44px;height:5px;border-radius:3px;background:var(--mute);opacity:.45}
+.sheet .sh-top h2{flex:1;font-size:var(--t-xl);padding:0;line-height:1.05}
+.sh-x{background:var(--sunk);width:var(--hit);height:var(--hit)}
+.sh-x svg.i{width:18px;height:18px;stroke-width:2.2}
 .sheet .foot{padding:var(--s4) var(--m) 0;display:flex;gap:var(--s2)}
 .opt{width:100%;min-height:56px;display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--m);border-top:1px solid var(--hair);text-align:left}
 .opt .t{flex:1}

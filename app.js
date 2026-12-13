@@ -422,7 +422,8 @@ function closeLayer(name) {
   if (layers[layers.length - 1] === name) history.back();
   else { const i = layers.lastIndexOf(name); if (i >= 0) layers.splice(i, 1); hideLayer(name); }
 }
-window.addEventListener('popstate', () => { const name = layers.pop(); if (name) hideLayer(name); });
+let skipPop = 0;
+window.addEventListener('popstate', () => { if (skipPop) { skipPop--; return; } const name = layers.pop(); if (name) hideLayer(name); });
 function hideLayer(name) {
   if (name === 'sheet') hideSheet();
   else if (name === 'cook') hideCook();
@@ -1068,15 +1069,82 @@ function pickPhoto(id) {
 }
 
 /* =================== spodní listy =================== */
+let sheetT = 0;
 function sheet(title, html) {
-  const box = $('#sheet-box');
-  box.innerHTML = '<div class="grab"></div><h2 class="disp" id="sheet-h">' + esc(title) + '</h2>' + html;
-  if (!$('#sheet').classList.contains('on')) pushLayer('sheet');
-  $('#sheet').classList.add('on');
+  const box = $('#sheet-box'), sh = $('#sheet');
+  clearTimeout(sheetT); sh.classList.remove('out'); resetDrag();
+  box.innerHTML = '<div class="sh-top" data-grab><div class="grab" aria-hidden="true"></div>' +
+    '<h2 class="disp" id="sheet-h">' + esc(title) + '</h2>' +
+    '<button class="ib sh-x" data-close aria-label="Zavřít">' + ico('close') + '</button></div>' + html;
+  if (!sh.classList.contains('on')) pushLayer('sheet');
+  sh.classList.add('on');
   box.scrollTop = 0;
   setTimeout(() => { const f = box.querySelector('input:not([type=checkbox]),button:not(.grab)'); if (f && f.tagName === 'INPUT') return; box.focus && box.setAttribute('tabindex', '-1'); box.focus({preventScroll: true}); }, 50);
 }
-function hideSheet() { $('#sheet').classList.remove('on'); $('#sheet-box').innerHTML = ''; }
+/* zavření s animací dolů (tlačítko, pozadí, systémové zpět i tažení) */
+function hideSheet() {
+  const sh = $('#sheet');
+  const done = () => { sh.classList.remove('on', 'out'); $('#sheet-box').innerHTML = ''; resetDrag(); };
+  if (reduced()) return done();
+  sh.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(done, 260);
+}
+function resetDrag() {
+  const box = $('#sheet-box'), bg = $('#sheet .bg');
+  box.style.transform = box.style.transition = bg.style.opacity = bg.style.transition = '';
+}
+/* tažení prstem dolů: za úchyt kdykoli, za obsah když je odscrollovaný nahoru */
+(function sheetDrag() {
+  const box = $('#sheet-box'), bg = $('#sheet .bg');
+  let y0 = 0, dy = 0, t0 = 0, state = 0, grab = false, lastY = 0, lastT = 0, vel = 0;
+  const start = (y, target) => {
+    if (!$('#sheet').classList.contains('on') || $('#sheet').classList.contains('out')) return;
+    if (target.closest('input,textarea,select')) return;
+    grab = !!target.closest('[data-grab]');
+    if (!grab && box.scrollTop > 0) return;
+    y0 = lastY = y; t0 = lastT = Date.now(); dy = 0; vel = 0; state = 1;
+  };
+  const move = (y, ev) => {
+    if (!state) return;
+    const d = y - y0;
+    if (state === 1) {
+      if (d > 6 && (grab || box.scrollTop <= 0)) { state = 2; box.style.transition = 'none'; bg.style.transition = 'none'; }
+      else if (d < -6) { state = 0; return; }
+      else return;
+    }
+    const now = Date.now(); vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
+    dy = Math.max(0, d);
+    if (ev.cancelable) ev.preventDefault();
+    box.style.transform = 'translateY(' + dy + 'px)';
+    bg.style.opacity = String(1 - Math.min(dy / box.offsetHeight, 1) * .85);
+  };
+  const end = () => {
+    if (state !== 2) { state = 0; return; }
+    state = 0;
+    const h = box.offsetHeight;
+    box.style.transition = 'transform .26s cubic-bezier(.32,.72,0,1)'; bg.style.transition = 'opacity .26s';
+    if (dy > Math.min(120, h * .25) || vel > .5) {
+      box.style.transform = 'translateY(' + h + 'px)'; bg.style.opacity = '0';
+      clearTimeout(sheetT);
+      sheetT = setTimeout(() => {
+        /* vrstvu zavřít bez další animace */
+        const i = layers.lastIndexOf('sheet');
+        $('#sheet').classList.remove('on'); $('#sheet-box').innerHTML = ''; resetDrag();
+        if (i === layers.length - 1) { layers.pop(); try { history.back(); } catch (e) {} skipPop++; }
+        else if (i >= 0) layers.splice(i, 1);
+      }, 250);
+    } else { box.style.transform = ''; bg.style.opacity = ''; setTimeout(resetDrag, 280); }
+  };
+  box.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientY, e.target); }, {passive: true});
+  box.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientY, e); }, {passive: false});
+  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
+  /* myš: jen za úchyt */
+  box.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || !e.target.closest('[data-grab]') || e.target.closest('button')) return;
+    start(e.clientY, e.target);
+    const mm = ev => move(ev.clientY, ev), mu = () => { removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); end(); };
+    addEventListener('pointermove', mm); addEventListener('pointerup', mu);
+  });
+})();
 const closeSheet = () => closeLayer('sheet');
 
 function addCartSheet(id) {
