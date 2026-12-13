@@ -245,6 +245,8 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .gl-src a{color:var(--soft);text-decoration:underline;text-underline-offset:2px;display:inline-block;padding:6px 0}
 .gl-have{margin:var(--s2) 0 0;border-top:1px solid var(--hair)}
 .gl-note{padding:var(--s2) var(--m) 0;color:var(--mute)}
+.bk-sum{margin:0 var(--m) var(--s4);border-top:1px solid var(--hair)}
+.bk-sum li{padding:var(--s2) 0;border-bottom:1px solid var(--hair);font-size:var(--t-m)}
 .jour{margin:var(--s2) var(--m) 0}
 .jour li + li a{border-top:1px solid var(--hair)}
 .jour a{display:flex;gap:var(--s3);align-items:flex-start;padding:var(--s3) 0;min-height:var(--hit)}
@@ -285,3 +287,4 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
   .lead .ph{height:420px}
   .duo{gap:var(--s5)}
 }
+.sh-act{display:flex;flex-direction:column;gap:var(--s2);padding:0 var(--m) var(--s4)}

@@ -991,23 +991,52 @@ async function exportData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast('Záloha uložena');
 }
+/* záloha v1 (stará verze: {v:1, state, photos}) i v2 ({v:2, app, date, state, photos}) */
+function backupSummary(st) {
+  const cnt = o => Object.keys(o || {}).filter(k => o[k]).length;
+  const cooked = Object.keys(st.cooked || {}).filter(k => st.cooked[k] && st.cooked[k].n);
+  return [
+    [cnt(st.fav), 'oblíbený recept', 'oblíbené recepty', 'oblíbených receptů'],
+    [cooked.length, 'recept v deníku', 'recepty v deníku', 'receptů v deníku'],
+    [Array.isArray(st.cart) ? st.cart.length : 0, 'položka nákupu', 'položky nákupu', 'položek nákupu'],
+    [cnt(st.plan), 'den v plánu', 'dny v plánu', 'dní v plánu'],
+    [cnt(st.pantry), 'surovina ve spíži', 'suroviny ve spíži', 'surovin ve spíži']
+  ].filter(x => x[0]).map(x => x[0] + '\u00a0' + plural(x[0], x[1], x[2], x[3]));
+}
+let pendingBackup = null;
 function importData() {
   const i = $('#backup-in'); i.value = '';
   i.onchange = () => {
     const f = i.files[0]; if (!f) return;
     const fr = new FileReader();
     fr.onload = () => {
-      try {
-        const d = JSON.parse(fr.result);
-        if (!d || !d.state || typeof d.state !== 'object') throw 0;
-        S = migrate(d.state); saveNow();
-        if (d.photos) Object.keys(d.photos).forEach(k => { PHOTOS[k] = d.photos[k]; IDB.put(k, d.photos[k]); });
-        applyTheme(); renderAll(); renderSettings(); toast('Záloha obnovena');
-      } catch (e) { toast('Soubor se nepodařilo přečíst'); }
+      let d;
+      try { d = JSON.parse(fr.result); } catch (e) { d = null; }
+      if (!d || !d.state || typeof d.state !== 'object' || Array.isArray(d.state)) { toast('Tohle není záloha kuchařky'); return; }
+      const photos = {};
+      if (d.photos && typeof d.photos === 'object') Object.keys(d.photos).forEach(k => {
+        if (byId[k] && typeof d.photos[k] === 'string' && /^data:image\//.test(d.photos[k])) photos[k] = d.photos[k];
+      });
+      pendingBackup = {state: d.state, photos: photos};
+      const sum = backupSummary(d.state), np = Object.keys(photos).length;
+      const when = d.date && !isNaN(Date.parse(d.date)) ? new Date(d.date).toLocaleDateString('cs-CZ') : '';
+      sheet('Obnovit ze zálohy',
+        '<p class="sh-lede">' + (when ? 'Záloha z\u00a0' + when.replace(/ /g, '\u00a0') + '. ' : '') + 'Obsahuje:</p>' +
+        '<ul class="bk-sum">' + (sum.length ? sum.map(t => '<li>' + t + '</li>').join('') : '<li>žádná uložená data</li>') +
+          (np ? '<li>' + np + '\u00a0' + plural(np, 'vlastní fotka', 'vlastní fotky', 'vlastních fotek') + '</li>' : '') + '</ul>' +
+        '<p class="sh-lede">Oblíbené, deník, nákup, plán, spíž a nastavení v\u00a0tomto telefonu se nahradí zálohou. Vlastní fotky se doplní, žádná se nesmaže.</p>' +
+        '<div class="sh-act"><button class="btn ink" id="bk-go">Nahradit data zálohou</button><button class="btn ghost" data-close>Zrušit</button></div>');
     };
     fr.readAsText(f);
   };
   i.click();
+}
+function applyBackup() {
+  const b = pendingBackup; pendingBackup = null; if (!b) return;
+  S = migrate(JSON.parse(JSON.stringify(b.state))); saveNow();
+  Object.keys(b.photos).forEach(k => { PHOTOS[k] = b.photos[k]; IDB.put(k, b.photos[k]); });
+  closeSheet();
+  applyTheme(); renderAll(); renderSettings(); toast('Záloha obnovena');
 }
 
 /* =================== fotky =================== */
@@ -1104,9 +1133,11 @@ const GUIDE = [
   ['Přepočet porcí', 'V receptu nastavíš počet porcí a všechna množství se přepočítají, i na nákupním seznamu.'],
   ['Vaření krok za krokem', 'Jeden krok přes celou obrazovku. Klepni vpravo pro další krok, vlevo pro předchozí, nebo přejeď prstem. Displej nezhasne a appka si pamatuje, kde jsi skončil.'],
   ['Časovače', 'Každý čas v postupu je tlačítko. Odpočet běží i po zhasnutí displeje a ukáže se dole na každé obrazovce.'],
-  ['Nákup, plán a spíž', 'Suroviny z receptu přidáš na nákup jedním klepnutím, co máš ve spíži, se předem odškrtne. Plán přiřadí recepty ke dnům v týdnu.'],
-  ['Deník a vlastní fotky', 'U receptu si zapíšeš poznámku, hodnocení a kolikrát jsi ho vařil. Ilustrační fotku můžeš nahradit svou.'],
-  ['Offline a zálohy', 'Po prvním otevření funguje kuchařka i bez signálu. V nastavení si data zálohuješ do souboru a obnovíš na jiném telefonu.']
+  ['Nákup', 'Suroviny z receptu přidáš na nákup jedním klepnutím, co máš ve spíži, se předem odškrtne. Seznam se dělí na asijský obchod a supermarket a dál podle oddělení, stejné suroviny z více receptů se sečtou. Sdílet ho můžeš jako čistý text.'],
+  ['Plán a načasování', 'Plán přiřadí recepty ke dnům v týdnu. V sekci Na kdy zadáš čas podávání a appka spočítá, kdy začít, včetně marinování nebo mražení z postupu.'],
+  ['Spíž a slovníček', 'Ve spíži si odškrtneš, co máš doma. Slovníček vysvětlí neznámé suroviny, jak je skladovat a čím je nahradit, vždy s odkazem na zdroj. Z receptu se do něj dostaneš přes Co to je a čím nahradit.'],
+  ['Deník a vlastní fotky', 'U receptu si zapíšeš poznámku, hodnocení a kolikrát jsi ho vařil, omylem zapsané vaření vrátíš z oznámení. Přehled najdeš v nastavení. Ilustrační fotku můžeš nahradit svou.'],
+  ['Offline a zálohy', 'Po prvním otevření funguje kuchařka i bez signálu. V nastavení si data zálohuješ do souboru a obnovíš na jiném telefonu. Před obnovením uvidíš, co záloha obsahuje.']
 ];
 function infoSheet() {
   sheet('Co aplikace umí', '<dl class="guide">' + GUIDE.map(g => '<dt class="disp">' + cz(g[0]) + '</dt><dd>' + cz(g[1]) + '</dd>').join('') + '</dl>' +
@@ -1269,6 +1300,7 @@ document.addEventListener('click', e => {
     applyTheme(); renderAll(); renderSettings(); toast('Hotovo, čistý stůl'); return;
   }
   if (hit('#set-info')) { infoSheet(); return; }
+  if (hit('#bk-go')) { applyBackup(); return; }
   if (hit('#set-install')) {
     sheet('Přidat na plochu', '<ol class="howto"><li>Otevři tuhle stránku v Safari.</li><li>Klepni na ikonu sdílení (čtvereček se šipkou).</li>' +
       '<li>Vyber <b>Přidat na plochu</b> a potvrď.</li></ol><p class="sh-lede">Aplikace se pak spouští na celou obrazovku a funguje i bez internetu.</p>');
