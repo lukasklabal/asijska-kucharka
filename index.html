@@ -16,6 +16,7 @@
 <link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="data.json" as="fetch" crossorigin>
+<link rel="preload" href="img/cover.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="system.css">
 <link rel="stylesheet" href="app.css">
 <script>
@@ -60,18 +61,29 @@ document.querySelector('meta[name=theme-color]').content=d?'#12110F':'#F6F4EF';}
 <main>
 <!-- ===== RECEPTY ===== -->
 <section class="screen on" id="s-home" aria-labelledby="h-home">
-  <header class="mast">
-    <h1 class="disp" id="h-home">Kuchařka</h1>
-    <button class="ib line" id="btn-search" aria-label="Hledat" aria-expanded="false" aria-controls="searchbar"><svg class="i"><use href="#i-search"/></svg></button>
-    <button class="ib line" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button>
-    <button class="ib line" id="btn-settings" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button>
+  <header class="hero" id="home-hero">
+    <img class="hero-img" src="img/cover.webp" alt="" fetchpriority="high" decoding="async" width="1600" height="1200">
+    <div class="hero-bar"><span class="hero-n" id="dek-n"></span><div class="acts"><button class="ib solid" data-themetoggle aria-label="Přepnout na tmavý režim"><svg class="i th-moon"><use href="#i-moon"/></svg><svg class="i th-sun"><use href="#i-sun"/></svg></button><button class="ib solid" id="btn-settings" data-settings aria-label="Nastavení"><svg class="i"><use href="#i-gear"/></svg></button></div></div>
+    <div class="hero-tx">
+      <p class="hello disp-i" id="hello">Dobrý den</p>
+      <h1 class="disp" id="h-home">Kuchařka</h1>
+      <p class="hero-dek">Vietnam, Korea, Japonsko a&nbsp;sushi. Funguje i&nbsp;bez signálu.</p>
+    </div>
   </header>
-  <p class="dek"><span>Vietnam, Korea, Japonsko a&nbsp;sushi</span><b id="dek-n"></b></p>
-  <div class="searchbar" id="searchbar" hidden>
-    <svg class="i"><use href="#i-search"/></svg>
-    <input id="q" type="search" placeholder="Recept, surovina, chuť" autocomplete="off" enterkeyhint="search" aria-label="Hledat recept nebo surovinu">
-    <button class="ib" id="q-clear" aria-label="Smazat hledání" hidden><svg class="i"><use href="#i-close"/></svg></button>
+  <div class="s-wrap">
+    <button class="s-field" id="btn-search" aria-controls="searchbar"><svg class="i"><use href="#i-search"/></svg><span>Recept nebo surovina</span></button>
+    <button class="dice" id="lucky" aria-label="Vyber za mě náhodný recept"><svg class="i"><use href="#i-dice"/></svg></button>
   </div>
+  <div class="sbar" id="searchbar" hidden>
+    <div class="searchbar">
+      <svg class="i"><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Recept, surovina, chuť" autocomplete="off" enterkeyhint="search" aria-label="Hledat recept nebo surovinu">
+      <button class="ib" id="q-clear" aria-label="Smazat hledání" hidden><svg class="i"><use href="#i-close"/></svg></button>
+    </div>
+    <button class="link" id="q-cancel">Zrušit</button>
+  </div>
+  <div id="rails"></div>
+  <h2 class="all-h disp" id="all-h">Všechny recepty</h2>
   <nav class="idx" id="idx" aria-label="Kuchyně"></nav>
   <div class="filt" id="filt" role="group" aria-label="Filtry"></div>
   <div id="feed"></div>

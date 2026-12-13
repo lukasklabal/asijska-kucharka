@@ -388,8 +388,7 @@ function renderIdx() {
 }
 function renderFilt() {
   const f = [['quick','Do 30 minut'],['easy','Snadné'],['fav','Oblíbené'],['pantry','Mám doma']];
-  $('#filt').innerHTML = f.map(([k, l]) => '<button class="tg" data-f="' + k + '" aria-pressed="' + !!filters[k] + '">' + l + '</button>').join('') +
-    '<button class="tg out" id="lucky">' + ico('dice') + 'Vyber za mě</button>';
+  $('#filt').innerHTML = f.map(([k, l]) => '<button class="tg" data-f="' + k + '" aria-pressed="' + !!filters[k] + '">' + l + '</button>').join('');
 }
 function renderHome() {
   const l = list();
@@ -404,8 +403,69 @@ function renderHome() {
     h = '<p class="empty"><b>Nic se netrefilo</b>Zkus jiné slovo nebo vypni některý filtr.</p>';
   }
   $('#feed').innerHTML = h;
-  renderIdx(); renderFilt();
+  renderIdx(); renderFilt(); renderRails();
   $('#dek-n').textContent = R.length + ' receptů';
+  $('#hello').textContent = hello();
+}
+
+/* =================== domů: karusely =================== */
+function hello() {
+  const h = new Date().getHours();
+  return h >= 5 && h < 10 ? 'Dobré ráno' : h >= 10 && h < 12 ? 'Dobré dopoledne' : h >= 12 && h < 18 ? 'Dobré odpoledne' : 'Dobrý večer';
+}
+/* pořadí se mění každý den, ale během dne drží */
+function dayShuffle(arr) {
+  const d = new Date(); let x = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { x = (x * 9301 + 49297) % 233280; const j = Math.floor(x / 233280 * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function rcHTML(r) {
+  return '<article class="rc" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '"><div class="ph">' + imgTag(r) + '</div>' +
+    '<h3 class="disp">' + cz(r.name) + '</h3><p class="meta"><b>' + cz(r.time) + '</b><span>' + esc(r.diff) + '</span></p></a>' + favBtn(r, 'on-ph') + '</article>';
+}
+function railHTML(id, title, inner, more) {
+  return '<section class="rail" aria-labelledby="rl-' + id + '"><div class="rail-h"><h2 class="disp" id="rl-' + id + '">' + title + '</h2>' + (more || '') + '</div>' +
+    '<div class="car">' + inner + '</div></section>';
+}
+function contHTML(r, label, sub, pct) {
+  return '<div class="cont" data-sec="' + r.sec + '"><a class="ct" href="#' + r.id + '" data-open="' + r.id + '"><span class="ph"><img src="' + esc(thumbOf(r)) + '" alt="" decoding="async"></span>' +
+    '<span class="t"><small>' + label + '</small><b class="disp">' + cz(r.name) + '</b><span>' + sub + '</span>' +
+    (pct != null ? '<i class="bar" style="--p:' + pct + '%"></i>' : '') + '</span></a>' +
+    '<button class="go" data-cook="' + r.id + '" aria-label="' + (pct != null ? 'Pokračovat ve vaření: ' : 'Začít vařit: ') + esc(r.name) + '">' + ico('play', 'fill') + '</button></div>';
+}
+function renderRails() {
+  let h = '';
+  const today = byId[S.plan[(new Date().getDay() + 6) % 7]];
+  const going = Object.keys(S.cookStep).filter(id => byId[id] && S.cookStep[id] > 0).slice(0, 2);
+  if (today && going.indexOf(today.id) < 0) h += contHTML(today, 'Dnes podle plánu', cz(today.time));
+  going.forEach(id => { const r = byId[id], n = S.cookStep[id]; h += contHTML(r, 'Rozvařené', 'Krok ' + (n + 1) + ' z\u00a0' + r.steps.length, Math.round(n / r.steps.length * 100)); });
+  h += railHTML('cu', 'Kuchyně', SEC_ORDER.filter(k => R.some(r => r.sec === k)).map(k => {
+    const s = secInfo(k), l = R.filter(r => r.sec === k), img = s.hero || (l[0] && l[0].img);
+    return '<button class="cu" data-cuis="' + k + '" data-sec="' + k + '"><img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' +
+      '<span class="n">' + l.length + ' ' + plural(l.length, 'recept', 'recepty', 'receptů') + '</span>' +
+      '<span class="tx"><b class="disp">' + esc(s.title || SEC[k].name) + '</b>' + (s.sub ? '<span class="disp-i">' + cz(s.sub) + '</span>' : '') + '</span></button>';
+  }).join(''));
+  const q = R.filter(quick);
+  if (q.length) h += railHTML('q', 'Do 30 minut', dayShuffle(q).slice(0, 10).map(rcHTML).join(''),
+    q.length > 10 ? '<button class="link" data-more="quick">Všech ' + q.length + '</button>' : '');
+  const fav = R.filter(r => S.fav[r.id]);
+  if (fav.length) h += railHTML('fav', 'Oblíbené', fav.map(rcHTML).join(''),
+    fav.length > 3 ? '<button class="link" data-more="fav">Všech ' + fav.length + '</button>' : '');
+  $('#rails').innerHTML = h;
+}
+function jumpAll() {
+  const y = $('#all-h').getBoundingClientRect().top + scrollY - 8;
+  window.scrollTo({top: y, behavior: reduced() ? 'auto' : 'smooth'});
+}
+function openSearch() {
+  document.body.classList.add('searching'); $('#searchbar').hidden = false;
+  filters.sec = null; renderHome();
+  window.scrollTo(0, 0); $('#q').focus();
+}
+function closeSearch() {
+  document.body.classList.remove('searching'); $('#searchbar').hidden = true;
+  $('#q').value = ''; filters.q = ''; $('#q-clear').hidden = true; renderHome();
 }
 function refreshFavs(id) {
   $$('[data-fav="' + id + '"]').forEach(b => {
@@ -526,7 +586,7 @@ function openDetail(id, srcImg) {
 }
 function hideDetail() {
   const d = $('#detail'), id = curDetail;
-  const target = id && $('#settings').hidden && $$('#feed img[data-vt="' + id + '"]').find(im => { const b = im.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
+  const target = id && $('#settings').hidden && $$('#s-home img[data-vt="' + id + '"]').find(im => { const b = im.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; });
   const hide = () => {
     curDetail = null; d.hidden = true; d.innerHTML = '';
     if (target) target.style.viewTransitionName = 'hero';
@@ -1232,6 +1292,11 @@ function infoSheet() {
 /* =================== navigace =================== */
 let tab = 'home';
 function go(t) {
+  if (t === tab) {
+    if (t === 'home' && document.body.classList.contains('searching')) { closeSearch(); return; }
+    window.scrollTo({top: 0, behavior: reduced() ? 'auto' : 'smooth'}); return;
+  }
+  if (document.body.classList.contains('searching')) closeSearch();
   tab = t;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
   $$('#tabbar button').forEach(b => { if (b.dataset.go === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -1367,6 +1432,8 @@ document.addEventListener('click', e => {
   const ix = hit('[data-idx]');
   if (ix) { filters.sec = ix.dataset.idx || null; renderHome(); scrollFeed(); return; }
   const fl = hit('[data-f]'); if (fl) { filters[fl.dataset.f] = !filters[fl.dataset.f]; renderHome(); return; }
+  const cu = hit('[data-cuis]'); if (cu) { filters.sec = cu.dataset.cuis; renderHome(); jumpAll(); return; }
+  const mo = hit('[data-more]'); if (mo) { filters[mo.dataset.more] = true; renderHome(); jumpAll(); return; }
   if (hit('#lucky')) { const l = list(); if (!l.length) return toast('Nic k výběru'); openDetail(l[Math.floor(Math.random() * l.length)].id); return; }
 
   /* nastavení */
@@ -1437,11 +1504,8 @@ async function boot() {
   if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(infoSheet, 700); }
 
   /* hledání */
-  $('#btn-search').onclick = () => {
-    const b = $('#searchbar'), open = b.hidden;
-    b.hidden = !open; $('#btn-search').setAttribute('aria-expanded', open);
-    if (open) $('#q').focus(); else { $('#q').value = ''; filters.q = ''; $('#q-clear').hidden = true; renderHome(); }
-  };
+  $('#btn-search').onclick = openSearch;
+  $('#q-cancel').onclick = closeSearch;
   $('#q').oninput = e => { filters.q = e.target.value; $('#q-clear').hidden = !filters.q; renderHome(); };
   $('#q-clear').onclick = () => { $('#q').value = ''; filters.q = ''; $('#q-clear').hidden = true; renderHome(); $('#q').focus(); };
 
