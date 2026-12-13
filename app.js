@@ -421,7 +421,7 @@ function dayShuffle(arr) {
   return a;
 }
 function rcHTML(r) {
-  return '<article class="rc" data-sec="' + r.sec + '"><a href="#' + r.id + '" data-open="' + r.id + '"><div class="ph">' + imgTag(r) + '</div>' +
+  return '<article class="rc" data-sec="' + r.sec + '"><a href="./?r=' + r.id + '" data-open="' + r.id + '"><div class="ph">' + imgTag(r) + '</div>' +
     '<h3 class="disp">' + cz(r.name) + '</h3><p class="meta"><b>' + cz(r.time) + '</b><span>' + esc(r.diff) + '</span></p></a>' + favBtn(r, 'on-ph') + '</article>';
 }
 function railHTML(id, title, inner, more) {
@@ -1341,7 +1341,7 @@ let tourI = 0;
 function openTour() {
   const T = tourSlides(), el = $('#tour');
   el.innerHTML = '<div class="tr-top"><span class="tr-n" id="tr-n" aria-live="polite"></span><button class="link" data-tourend>Přeskočit</button></div>' +
-    '<div class="tr-track" id="tr-track">' + T.map((x, i) =>
+    '<div class="tr-track" id="tr-track" tabindex="0" aria-label="Snímky prohlídky, listuj šipkami">' + T.map((x, i) =>
       '<section class="tr-s" aria-roledescription="snímek" aria-label="' + (i + 1) + ' z ' + T.length + '"><div class="tr-ph"><img src="' + esc(x.img) + '" alt="" decoding="async"' + (i > 1 ? ' loading="lazy"' : '') + '>' + (x.m ? mk[x.m]() : '') + '</div>' +
       '<div class="tr-tx"><h2 class="disp">' + cz(x.t) + '</h2><p>' + cz(x.p) + '</p></div></section>').join('') + '</div>' +
     '<div class="tr-foot"><div class="tr-dots" role="group" aria-label="Snímky">' + T.map((x, i) => '<button data-tourdot="' + i + '" aria-label="Snímek ' + (i + 1) + ': ' + esc(x.t) + '"><i></i></button>').join('') + '</div>' +
@@ -1605,7 +1605,7 @@ async function boot() {
   if (!S.prefs.seenGuide) { S.prefs.seenGuide = true; save(); setTimeout(openTour, 500); }
   document.addEventListener('keydown', e => {
     if ($('#tour').hidden) return;
-    if (e.key === 'ArrowRight') tourGo(tourI + 1); else if (e.key === 'ArrowLeft') tourGo(tourI - 1); else if (e.key === 'Escape') endTour();
+    if (e.key === 'ArrowRight') { e.preventDefault(); tourGo(tourI + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); tourGo(tourI - 1); }
   });
 
   $('#detail').addEventListener('scroll', detailScroll, {passive: true});

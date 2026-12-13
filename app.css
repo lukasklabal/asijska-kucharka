@@ -47,7 +47,8 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .searchbar svg.i{color:var(--mute)}
 .searchbar input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:var(--t-m);height:100%}
 .searchbar input::-webkit-search-cancel-button{display:none}
-.searching #home-hero,.searching .s-wrap,.searching #rails,.searching .all-h{display:none}
+.searching .s-wrap,.searching #rails{display:none}
+.searching .all-h,.searching #home-hero{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* ---------- domů: karusely ---------- */
 .rail{margin-top:var(--s8)}
@@ -366,7 +367,12 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 
 /* ---------- obsah listů ---------- */
 .sh-lede{padding:0 var(--m) var(--s3);color:var(--soft)}
-.sheet .opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--ink);flex:none;margin:0}
+.sheet .opt input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;height:26px;flex:none;margin:0;border-radius:50%;
+  border:1.5px solid var(--mute);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.sheet .opt input[type=checkbox]::after{content:"";width:10px;height:6px;border:2.2px solid var(--paper);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg);opacity:0}
+.sheet .opt input[type=checkbox]:checked{background:var(--ink);border-color:var(--ink)}
+.sheet .opt input[type=checkbox]:checked::after{opacity:1}
+.sheet .opt input[type=checkbox]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .sheet .opt svg.i{color:var(--mute);width:20px;height:20px}
 .sh-search{display:flex;align-items:center;gap:var(--s2);margin:0 var(--m) var(--s3);padding:0 var(--s4);height:50px;border:1.5px solid var(--ink);border-radius:var(--r-m);background:var(--sheet)}
 .sh-search input{flex:1;border:0;background:none;outline:none;font-size:var(--t-m)}
@@ -406,7 +412,7 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .tr-dots button[aria-current="step"]{width:36px}
 .tr-dots button[aria-current="step"] i{width:28px;background:#fff}
 .tr-next{flex:none;min-width:136px;background:#fff;color:#14120f;border-color:#fff}
-.tr-next.go{background:var(--kr-ink);border-color:var(--kr-ink);color:#fff}
+.tr-next.go{background:var(--kr-ink);border-color:var(--kr-ink);color:var(--on-accent)}
 /* vstup snímku */
 .tr-s .tr-tx > *,.tr-s .tm{opacity:0;transform:translateY(16px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
 .tr-s.on .tr-tx > *,.tr-s.on .tm{opacity:1;transform:none}
