@@ -115,15 +115,28 @@ function toast(msg) {
 /* =================== množství a přepočet =================== */
 const FRAC = {'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125};
 const SKIP = /^\s*(mm|cm3|min\b|min\.|minut|hod|°|%|st\b|dní|dnů|x\b|×)/i;
+/* zaokrouhlení na míry, které jdou v kuchyni odměřit */
 function fmtNum(n) {
-  if (n >= 100) return String(Math.round(n / 5) * 5);
-  if (n >= 20) return String(Math.round(n));
-  n = Math.round(n * 100) / 100;
-  if (Math.abs(n - Math.round(n)) < 0.02) return String(Math.round(n));
+  if (n >= 100) return String(Math.round(n / 5) * 5).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+  if (n >= 10) return String(Math.round(n));
+  if (n < .2) return '⅛';
   const whole = Math.floor(n), fr = n - whole;
-  const map = [[.125,'⅛'],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾']];
-  for (const [v, g] of map) if (Math.abs(fr - v) < 0.045) return (whole ? whole : '') + g;
-  return String(n).replace('.', ',');
+  const map = [[0,''],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾'],[1,'']];
+  let best = map[0];
+  for (const m of map) if (Math.abs(fr - m[0]) <= Math.abs(fr - best[0]) + 1e-9) best = m;
+  const w = whole + (best[0] === 1 ? 1 : 0);
+  return best[1] ? (w ? w : '') + best[1] : String(w);
+}
+/* tvar jednotky podle čísla: 1 lžíce, 2 lžíce, 5 lžic, 1½ lžíce */
+const UFORMS = [['lžíce','lžíce','lžic','lžíce'],['lžička','lžičky','lžiček','lžičky'],['stroužek','stroužky','stroužků','stroužku'],
+  ['plátek','plátky','plátků','plátku'],['hrnek','hrnky','hrnků','hrnku'],['list','listy','listů','listu'],['svazek','svazky','svazků','svazku']];
+const UIDX = {}; UFORMS.forEach((f, i) => f.forEach(w => { UIDX[w] = i; }));
+function unitForm(num, unit) {
+  const i = UIDX[unit]; if (i == null) return unit;
+  const f = UFORMS[i];
+  if (/[^\d]/.test(num)) return f[3];
+  const n = +num;
+  return n === 1 ? f[0] : n >= 2 && n <= 4 ? f[1] : f[2];
 }
 function parseNum(t) {
   t = t.trim();
@@ -145,7 +158,8 @@ function ingHTML(text, ratio) {
     let out = fmtNum(v1 * r);
     if (b != null) out += '–' + fmtNum(parseNum(b) * r);
     return out;
-  });
+  }).replace(Math.abs(r - 1) < .001 ? /$^/ : /([\d½¼¾⅓⅔⅛]+(?:,\d+)?)([\s\u00a0]+)(lžíce|lžic|lžička|lžičky|lžiček|stroužek|stroužky|stroužků|plátek|plátky|plátků|hrnek|hrnky|hrnků|list|listy|listů|svazek|svazky|svazků)(?=[\s,.;:)]|$)/g,
+    (m, n, sp, u) => n + sp + unitForm(n.split('–').pop(), u));
 }
 const stripTags = h => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/ /g, ' ');
 const scaleText = (t, ratio) => stripTags(ingHTML(t, ratio));
@@ -446,8 +460,8 @@ function servNote(r) {
 function journalHTML(r) {
   const c = S.cooked[r.id] || {}, rate = c.rate || 0;
   return '<div class="stars" role="group" aria-label="Hodnocení">' + [1,2,3,4,5].map(n =>
-      '<button data-rate="' + n + '" aria-label="' + n + ' z 5" aria-pressed="' + (rate >= n) + '">' + ico('heart', rate >= n ? 'fill' : '') + '</button>').join('') + '</div>' +
-    '<p class="cooked"><span>' + (c.n ? 'Uvařeno ' + c.n + '× · naposledy ' + esc(c.last || '') : 'Zatím neuvařeno') + '</span>' +
+      '<button data-rate="' + n + '" aria-label="' + n + ' z 5" aria-pressed="' + (rate >= n) + '">' + ico('star', rate >= n ? 'fill' : '') + '</button>').join('') + '</div>' +
+    '<p class="cooked"><span>' + (c.n ? 'Uvařeno ' + c.n + '× · naposledy ' + esc(c.last || '').replace(/ /g, '\u00a0') : 'Zatím neuvařeno') + '</span>' +
     '<button class="btn ghost" data-cooked="' + r.id + '">Uvařeno dnes</button></p>';
 }
 function detailHTML(r) {
@@ -463,7 +477,7 @@ function detailHTML(r) {
       '<div><dt class="sr">Obtížnost</dt><dd><b>' + esc(r.diff) + '</b><span>obtížnost</span></dd></div>' +
       '<div><dt class="sr">' + (baseServ(r) ? 'Porce' : 'Množství') + '</dt><dd><b>' + esc(r.serv) + '</b><span>' + (baseServ(r) ? plural(baseServ(r), 'porce', 'porce', 'porcí') : 'množství') + '</span></dd></div></dl>' +
     '<p class="lede d-desc">' + cz(r.desc) + '</p>' +
-    (miss.length ? '<p class="miss"><b>Chybí ti doma:</b> ' + miss.map(m => cz(m.split('—')[0].trim())).join(', ') + '</p>' : '') +
+    (miss.length ? '<p class="miss"><b>Chybí ti doma:</b> ' + miss.map(m => { const t = m.split('—')[0].trim(); return cz(t.charAt(0).toLowerCase() + t.slice(1)); }).join(', ') + '</p>' : '') +
     '<div class="sech"><h2 class="disp">Suroviny</h2><span id="d-serv">' + servHTML(r) + '</span></div>' +
     '<p class="d-note" id="d-note">' + servNote(r) + '</p>' +
     '<ul class="ings" id="d-ings">' + ingRows(r) + '</ul>' +
@@ -476,8 +490,9 @@ function detailHTML(r) {
     '<textarea class="note" id="note" placeholder="Co příště jinak…" rows="3">' + esc((S.cooked[r.id] || {}).note || '') + '</textarea>' +
     '<div class="d-act"><button class="ib line" data-addcart="' + r.id + '" aria-label="Přidat suroviny na nákup">' + ico('bag') + '</button>' +
       '<button class="ib line" data-plan="' + r.id + '" aria-label="Zařadit do plánu">' + ico('cal') + '</button>' +
-      '<button class="btn" data-cook="' + r.id + '">' + ico('play', 'fill') + (S.cookStep[r.id] ? 'Pokračovat krokem ' + (S.cookStep[r.id] + 1) : 'Vařit krok za krokem') + '</button></div>';
+      '<button class="btn" data-cook="' + r.id + '">' + ico('play', 'fill') + cookLabel(r.id) + '</button></div>';
 }
+const cookLabel = id => S.cookStep[id] ? 'Pokračovat krokem ' + (S.cookStep[id] + 1) : 'Začít vařit';
 function openDetail(id, srcImg) {
   const r = byId[id]; if (!r) return;
   const d = $('#detail');
@@ -570,7 +585,7 @@ function hideCook() {
   if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
   syncOverlay();
   if (curDetail) { const b = $('#detail [data-cook]'); const r = byId[curDetail];
-    if (b && r) b.innerHTML = ico('play', 'fill') + (S.cookStep[r.id] ? 'Pokračovat krokem ' + (S.cookStep[r.id] + 1) : 'Vařit krok za krokem'); }
+    if (b && r) b.innerHTML = ico('play', 'fill') + cookLabel(r.id); }
 }
 /* přejetí prstem a klepnutí do levé / pravé části */
 (function () {

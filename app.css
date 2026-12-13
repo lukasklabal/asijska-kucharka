@@ -97,11 +97,11 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .d-head h1.t-l{font-size:var(--t-3xl)}
 .d-head h1.t-m{font-size:42px;line-height:1}
 .d-head .sub{font-size:19px}
-.facts{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin:var(--s5) var(--m) 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--hair)}
-.facts > div{padding:var(--s3) var(--s3) var(--s3) 0;min-width:0}
+.facts{display:flex;margin:var(--s5) var(--m) 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--hair)}
+.facts > div{flex:1 1 auto;padding:var(--s3) var(--s3) var(--s3) 0}
 .facts > div + div{padding-left:var(--s3);border-left:1px solid var(--hair)}
 .facts dd{margin:0}
-.facts b{display:block;font-family:var(--f-display);font-size:25px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facts b{display:block;font-family:var(--f-display);font-size:23px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
 .facts span{font-size:var(--t-xs);color:var(--mute)}
 .d-desc{padding:var(--s5) var(--m) 0}
 .miss{margin:var(--s5) var(--m) 0;padding:var(--s3) var(--s4);border-left:3px solid var(--c-ink);background:var(--c-wash);font-size:var(--t-s)}
@@ -126,16 +126,17 @@ main,.ov,.cook{max-width:720px;margin:0 auto}
 .journal{padding:0 var(--m)}
 .stars{display:flex;gap:var(--s1);margin-left:-10px}
 .stars button{width:var(--hit);height:var(--hit);display:grid;place-items:center;color:var(--mute)}
-.stars button[aria-pressed="true"]{color:var(--kr-ink)}
+.stars button[aria-pressed="true"]{color:var(--c-ink)}
+.stars svg.i{width:26px;height:26px}
 .cooked{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s2);font-size:var(--t-s);color:var(--soft)}
-.cooked .btn{min-height:var(--hit);padding:0 var(--s4);font-size:var(--t-s)}
+.cooked .btn{flex:none;min-height:var(--hit);padding:0 var(--s4);font-size:var(--t-s);white-space:nowrap}
 .note{display:block;width:calc(100% - 2 * var(--m));margin:var(--s4) var(--m) 0;padding:var(--s3) var(--s4);border:1px solid var(--hair);border-radius:var(--r-m);
   background:var(--sheet);font-size:var(--t-m);min-height:88px;resize:vertical}
 .note:focus{border-color:var(--ink)}
 .d-act{position:sticky;bottom:0;margin-top:var(--s10);display:flex;gap:var(--s2);padding:var(--s3) var(--m) calc(var(--s3) + var(--safe-b));
   background:var(--paper);border-top:1px solid var(--hair);z-index:5}
 .d-act .ib{width:56px;height:56px;border-color:var(--ink)}
-.d-act .btn{flex:1;min-width:0;padding:0 var(--s4)}
+.d-act .btn{flex:1;min-width:0;padding:0 var(--s4);white-space:nowrap}
 
 /* ---------- vaření ---------- */
 .cook{position:fixed;inset:0;z-index:120;background:var(--paper);display:flex;flex-direction:column}
